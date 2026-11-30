@@ -29,6 +29,19 @@ function followUpStatus(count: number): 'FOLLOW_UP_1' | 'FOLLOW_UP_2' {
   return count === 1 ? 'FOLLOW_UP_1' : 'FOLLOW_UP_2'
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }
+    return entities[character] ?? character
+  })
+}
+
 export const enquiriesService = {
   getAll() {
     return enquiriesRepository.findAll()
@@ -105,10 +118,11 @@ export const enquiriesService = {
 
     const followUpCount = enquiry.followUpCount + 1
     const timestamp = new Date().toISOString()
-    const entry = `[${timestamp}] ${notes?.trim() || 'Follow-up logged'}`
-    const requirementsNotes = [enquiry.requirementsNotes?.trim(), entry]
+    const entry = escapeHtml(`[${timestamp}] ${notes?.trim() || 'Follow-up logged'}`)
+    // Notes are rich text (HTML) now, so append the entry as an escaped paragraph.
+    const requirementsNotes = [enquiry.requirementsNotes?.trim(), `<p>${entry}</p>`]
       .filter(Boolean)
-      .join('\n')
+      .join('')
 
     return enquiriesRepository.update(id, {
       requirementsNotes,

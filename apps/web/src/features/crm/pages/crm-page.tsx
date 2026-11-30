@@ -4,6 +4,7 @@ import { ExternalLink, ListTodo } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { htmlToText } from '@/lib/html'
 import { cn } from '@/lib/utils'
 import { DataTable, type DataTableRowAction } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
@@ -112,7 +113,7 @@ export function CrmPage() {
       header: 'Notes',
       cell: ({ getValue }) => (
         <span className="block max-w-[240px] truncate text-muted-foreground">
-          {getValue<string | null | undefined>() || '—'}
+          {htmlToText(getValue<string | null | undefined>()) || '—'}
         </span>
       ),
     },

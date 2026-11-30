@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   enum_,
   minLength,
   object,
@@ -18,9 +19,15 @@ export const EnquiryStatusEnum = enum_({
 
 const customerName = pipe(string(), minLength(1, 'Customer name is required'))
 const mobile = pipe(string(), minLength(1, 'Mobile number is required'))
+// Notes are stored as HTML from the rich text editor. An empty editor still
+// produces "<p></p>", so validate the visible text rather than the markup.
 const requirementsNotes = pipe(
   string(),
   minLength(1, 'Requirements notes are required'),
+  check(
+    (value) => value.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim().length > 0,
+    'Requirements notes are required',
+  ),
 )
 
 export const CreateCustomerEnquirySchema = object({

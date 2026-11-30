@@ -11,9 +11,10 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { htmlToText } from '@/lib/html'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Textarea } from '@/components/ui/textarea'
+import { RichTextEditor } from '@/components/ui/rich-text-editor'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
@@ -165,6 +166,10 @@ export function EnquiriesPage() {
       setError('Close reason is required when closing an enquiry')
       return
     }
+    if (!htmlToText(requirementsNotes).trim()) {
+      setError('Requirements notes are required')
+      return
+    }
 
     const data = {
       customerName: customerName.trim(),
@@ -245,7 +250,12 @@ export function EnquiriesPage() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="enquiry-requirements">Requirements, quotes &amp; follow-up history</Label>
-              <Textarea id="enquiry-requirements" value={requirementsNotes} onChange={(event) => setRequirementsNotes(event.target.value)} />
+              <RichTextEditor
+                id="enquiry-requirements"
+                value={requirementsNotes}
+                onChange={setRequirementsNotes}
+                placeholder="Type requirements, quote details and follow-up notes…"
+              />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="enquiry-status">Status</Label>
