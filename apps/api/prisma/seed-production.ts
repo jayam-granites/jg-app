@@ -133,6 +133,8 @@ export async function seedProductionData() {
     invoiceNumberSequences: 0,
   }
 
+  // Remote databases add network latency per statement; the default 5s
+  // interactive transaction timeout is too short for a full snapshot replay.
   await prisma.$transaction(async (tx) => {
     // Lookup options first: the UI and import templates rely on them.
     for (const option of data.lookupOptions) {
@@ -438,7 +440,7 @@ export async function seedProductionData() {
         }
       }
     }
-  })
+  }, { maxWait: 30_000, timeout: 180_000 })
 
   console.log('Seeded production snapshot:', stats)
   return stats
