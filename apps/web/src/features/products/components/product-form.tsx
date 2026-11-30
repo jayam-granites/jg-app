@@ -443,7 +443,7 @@ export function ProductForm({
               {linkedAttributes.length === 0 ? (
                 <div className="flex items-center justify-center h-24 rounded-md border border-dashed text-sm text-muted-foreground">
                   {categoryId
-                    ? 'This category has no linked attributes. Add attribute mapping in Categories page.'
+                    ? 'This category has no linked attributes. Map attributes in Categories or Attributes page.'
                     : 'Select a category in Step 1 to generate variants.'}
                 </div>
               ) : (

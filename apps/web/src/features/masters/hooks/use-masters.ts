@@ -4,6 +4,30 @@ import type { CreateCategoryFormData, UpdateCategoryFormData, CreateUnitFormData
 
 const api = client as any
 
+export type AttributeRecord = {
+  id: number
+  code: string
+  name: string
+  isActive: boolean
+  categoryId: number | null
+  categoryName: string | null
+  parentCategoryId: number | null
+  parentCategoryName: string | null
+  _count: { values: number }
+}
+
+export type EffectiveCategoryAttribute = {
+  id: number
+  code: string
+  name: string
+  isActive: boolean
+  isRequired: boolean
+  isInherited: boolean
+  sourceCategoryId: number
+  sourceCategoryName: string
+  values: string[]
+}
+
 export function useCategories(type?: 'PRODUCT' | 'EXPENSE' | 'SERVICE' | 'PURCHASE') {
   return useQuery({
     queryKey: ['masters', 'categories', type || 'all'],
@@ -133,6 +157,33 @@ export function useUpdateAttribute() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['masters', 'attributes'] })
+      queryClient.invalidateQueries({ queryKey: ['masters', 'categories'] })
+    },
+  })
+}
+
+export function useDeleteAttribute() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const response = await api.api.masters.attributes[':id'].$delete({ param: { id: String(id) } })
+      if (!response.ok) {
+        let message = 'Failed to delete attribute'
+        try {
+          const errorData = await response.json()
+          message = errorData.error?.message || message
+        } catch {
+          const text = await response.text().catch(() => '')
+          if (text) message = text
+        }
+        throw new Error(message)
+      }
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['masters', 'attributes'] })
+      queryClient.invalidateQueries({ queryKey: ['masters', 'categories'] })
     },
   })
 }
@@ -142,7 +193,7 @@ export function useAttributes() {
     queryKey: ['masters', 'attributes'],
     queryFn: () =>
       api.api.masters.attributes.$get().then((r: Response) => r.json()) as Promise<{
-        data: { id: number; code: string; name: string; isActive: boolean; _count: { values: number } }[]
+        data: AttributeRecord[]
       }>,
   })
 }
@@ -168,6 +219,7 @@ export function useCreateAttribute() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['masters', 'attributes'] })
+      queryClient.invalidateQueries({ queryKey: ['masters', 'categories'] })
     },
   })
 }
@@ -180,7 +232,7 @@ export function useCategoryAttributes(categoryId: number | null) {
         param: { id: String(categoryId!) },
       }) as Promise<Response>)
       return (await res.json()) as {
-        data: { id: number; code: string; name: string; isActive: boolean; isRequired: boolean }[]
+        data: EffectiveCategoryAttribute[]
       }
     },
     enabled: !!categoryId,

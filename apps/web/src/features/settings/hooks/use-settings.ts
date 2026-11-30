@@ -170,3 +170,138 @@ export function useDeleteSystemConfiguration() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['settings', 'system-configurations'] }),
   })
 }
+
+export type BackupStatus = 'IN_PROGRESS' | 'SUCCESS' | 'FAILED'
+export type BackupTriggerType = 'MANUAL' | 'SCHEDULED' | 'PRE_RESTORE'
+
+export type BackupSettings = {
+  id: string | null
+  isEnabled: boolean
+  folderId: string
+  connectedEmail: string | null
+  hasClientConfig: boolean
+  isConnected: boolean
+  scheduleCron: string
+  retentionDays: number
+  lastBackupAt: string | null
+  lastBackupStatus: BackupStatus | null
+  lastBackupError: string | null
+}
+
+export type BackupHistoryEntry = {
+  id: string
+  fileName: string
+  driveFileId: string
+  fileSize: number
+  triggerType: BackupTriggerType
+  status: BackupStatus
+  errorMessage: string | null
+  createdAt: string
+}
+
+export type BackupSettingsUpdate = {
+  isEnabled?: boolean
+  folderId?: string
+  clientId?: string
+  clientSecret?: string
+  scheduleCron?: string
+  retentionDays?: number
+}
+
+export type BackupOAuthConnectInput = {
+  clientId: string
+  clientSecret?: string
+  folderId: string
+}
+
+export const BACKUP_QUERY_KEY = ['settings', 'backup']
+export const BACKUP_HISTORY_QUERY_KEY = ['settings', 'backup', 'history']
+
+export function useBackupSettings() {
+  return useQuery({
+    queryKey: BACKUP_QUERY_KEY,
+    queryFn: async () => parseResponse<DataResponse<BackupSettings>>(
+      await client.api.settings.backup.$get(),
+    ),
+  })
+}
+
+export function useBackupHistory() {
+  return useQuery({
+    queryKey: BACKUP_HISTORY_QUERY_KEY,
+    queryFn: async () => parseResponse<DataResponse<BackupHistoryEntry[]>>(
+      await client.api.settings.backup.history.$get(),
+    ),
+  })
+}
+
+function invalidateBackupQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEY })
+  void queryClient.invalidateQueries({ queryKey: BACKUP_HISTORY_QUERY_KEY })
+}
+
+export function useSaveBackupSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: BackupSettingsUpdate) =>
+      parseResponse<DataResponse<BackupSettings>>(
+        await client.api.settings.backup.$put({ json: data }),
+      ),
+    onSuccess: () => invalidateBackupQueries(queryClient),
+  })
+}
+
+export function useConnectBackupDrive() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: BackupOAuthConnectInput) => parseResponse<DataResponse<{ url: string }>>(
+      await client.api.settings.backup.oauth.start.$post({ json: input }),
+    ),
+    onSuccess: () => invalidateBackupQueries(queryClient),
+  })
+}
+
+export function useDisconnectBackupDrive() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => parseResponse<DataResponse<BackupSettings>>(
+      await client.api.settings.backup.oauth.disconnect.$post(),
+    ),
+    onSuccess: () => invalidateBackupQueries(queryClient),
+  })
+}
+
+export function useTestBackupConnection() {
+  return useMutation({
+    mutationFn: async () => parseResponse<DataResponse<{ folderName: string }>>(
+      await client.api.settings.backup.test.$post(),
+    ),
+  })
+}
+
+export function useRunBackup() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => parseResponse<DataResponse<BackupHistoryEntry>>(
+      await client.api.settings.backup.run.$post(),
+    ),
+    onSuccess: () => invalidateBackupQueries(queryClient),
+  })
+}
+
+export function useRestoreBackup() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { id: string; confirmText: string }) =>
+      parseResponse<DataResponse<{
+        restored: BackupHistoryEntry
+        safetySnapshot: BackupHistoryEntry
+      }>>(
+        await client.api.settings.backup[':id'].restore.$post({
+          param: { id: input.id },
+          json: { confirmText: input.confirmText as 'RESTORE' },
+        }),
+      ),
+    onSuccess: () => invalidateBackupQueries(queryClient),
+  })
+}

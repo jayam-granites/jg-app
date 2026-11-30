@@ -1,9 +1,12 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { setCookie } from 'hono/cookie'
 import { vValidator } from '@hono/valibot-validator'
 import {
   array,
+  boolean,
   integer,
+  literal,
   maxLength,
   maxValue,
   minLength,
@@ -16,7 +19,15 @@ import {
   regex,
   string,
 } from 'valibot'
+import { env } from '#/config/env'
 import { requirePermission, type AuthEnvironment } from '#/middleware/authorization'
+import {
+  createCodeVerifier,
+  createOAuthState,
+  createOAuthStateCookie,
+  OAUTH_STATE_COOKIE,
+} from '../backups/backup-oauth'
+import { backupService } from '../backups/backup.service'
 import { settingsService } from './settings.service'
 
 const optionalText = (limit: number) => optional(pipe(string(), maxLength(limit)))
@@ -69,6 +80,25 @@ const WhatsAppSettingsSchema = object({
   sessionId: pipe(string(), maxLength(200)),
 })
 
+const BackupConfigSchema = object({
+  isEnabled: optional(boolean()),
+  folderId: optionalText(500),
+  clientId: optionalText(500),
+  clientSecret: optionalText(500),
+  scheduleCron: optionalText(100),
+  retentionDays: optional(pipe(number(), integer(), minValue(1), maxValue(3650))),
+})
+
+const OAuthConnectSchema = object({
+  clientId: pipe(string(), minLength(1), maxLength(500)),
+  clientSecret: optionalText(500),
+  folderId: pipe(string(), minLength(1), maxLength(500)),
+})
+
+const RestoreBackupSchema = object({
+  confirmText: literal('RESTORE'),
+})
+
 export const settingsRoutes = new Hono<AuthEnvironment>()
   .use('*', bodyLimit({ maxSize: 4 * 1024 * 1024 }))
   .use('*', requirePermission('system:manage'))
@@ -114,4 +144,45 @@ export const settingsRoutes = new Hono<AuthEnvironment>()
   .delete('/system-configurations/:id', async (c) => {
     await settingsService.deleteConfiguration(c.req.param('id'))
     return c.json({ data: null, message: 'Configuration deleted' })
+  })
+  .get('/backup', async (c) => {
+    const config = await backupService.getConfig()
+    return c.json({ data: config })
+  })
+  .put('/backup', vValidator('json', BackupConfigSchema), async (c) => {
+    const config = await backupService.updateConfig(c.req.valid('json'))
+    return c.json({ data: config, message: 'Backup settings saved' })
+  })
+  .post('/backup/oauth/start', vValidator('json', OAuthConnectSchema), async (c) => {
+    const state = createOAuthState()
+    const codeVerifier = createCodeVerifier()
+    const result = await backupService.beginOAuthConnection(c.req.valid('json'), state, codeVerifier)
+    setCookie(c, OAUTH_STATE_COOKIE, createOAuthStateCookie(state, codeVerifier), {
+      httpOnly: true,
+      secure: env.isProd,
+      sameSite: 'lax',
+      maxAge: 600,
+      path: '/',
+    })
+    return c.json({ data: result })
+  })
+  .post('/backup/oauth/disconnect', async (c) => {
+    const config = await backupService.disconnect()
+    return c.json({ data: config, message: 'Google Drive disconnected' })
+  })
+  .post('/backup/test', async (c) => {
+    const result = await backupService.testConnection()
+    return c.json({ data: result, message: 'Google Drive connection verified' })
+  })
+  .post('/backup/run', async (c) => {
+    const result = await backupService.runBackup('MANUAL')
+    return c.json({ data: result, message: 'Backup completed' })
+  })
+  .get('/backup/history', async (c) => {
+    const history = await backupService.listHistory()
+    return c.json({ data: history })
+  })
+  .post('/backup/:id/restore', vValidator('json', RestoreBackupSchema), async (c) => {
+    const result = await backupService.restoreBackup(c.req.param('id'), c.req.valid('json').confirmText)
+    return c.json({ data: result, message: 'Database restored from backup' })
   })

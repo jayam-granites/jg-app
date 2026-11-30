@@ -166,6 +166,8 @@ model Category {
 
   attributes CategoryAttribute[]
 
+  ownedAttributes Attribute[] @relation("CategoryOwnedAttributes")
+
   expenses Expense[]
 
   expenseSchedules ExpenseSchedule[]
@@ -325,6 +327,8 @@ model ProductVariant {
 model Attribute {
   id Int @id @default(autoincrement())
 
+  categoryId Int? @map("category_id")
+
   code String @unique
 
   name String
@@ -335,12 +339,15 @@ model Attribute {
 
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  ownerCategory Category? @relation("CategoryOwnedAttributes", fields: [categoryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
   categories CategoryAttribute[]
 
   values AttributeValue[]
 
   productVariantAttributes ProductVariantAttribute[]
 
+  @@index([categoryId])
   @@map("attributes")
 }
 
@@ -1487,4 +1494,69 @@ model ProductImportJob {
   @@index([status])
   @@index([createdAt])
   @@map("product_import_jobs")
+}
+
+enum BackupStatus {
+  IN_PROGRESS
+  SUCCESS
+  FAILED
+}
+
+enum BackupTriggerType {
+  MANUAL
+  SCHEDULED
+  PRE_RESTORE
+}
+
+enum NotificationSeverity {
+  INFO
+  WARNING
+  ERROR
+}
+
+model BackupConfig {
+  id                   String         @id
+  isEnabled            Boolean        @default(false) @map("is_enabled")
+  folderId             String         @map("folder_id")
+  encryptedCredentials String         @map("encrypted_credentials") @db.Text
+  connectedEmail       String?        @map("connected_email")
+  scheduleCron         String         @default("0 2 * * *") @map("schedule_cron")
+  retentionDays        Int            @default(30) @map("retention_days")
+  lastBackupAt         DateTime?      @map("last_backup_at")
+  lastBackupStatus     BackupStatus?  @map("last_backup_status")
+  lastBackupError      String?        @map("last_backup_error") @db.Text
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  @@map("backup_configs")
+}
+
+model BackupHistory {
+  id           String            @id @default(cuid())
+  fileName     String            @unique @map("file_name")
+  driveFileId  String            @map("drive_file_id")
+  fileSize     BigInt            @default(0) @map("file_size")
+  triggerType  BackupTriggerType @map("trigger_type")
+  status       BackupStatus      @default(IN_PROGRESS)
+  errorMessage String?           @map("error_message") @db.Text
+  createdAt    DateTime          @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([status])
+  @@map("backup_history")
+}
+
+/// Application-level alerts surfaced to administrators (for example, failed backups).
+model Notification {
+  id        String               @id @default(cuid())
+  title     String
+  message   String               @db.Text
+  severity  NotificationSeverity @default(ERROR)
+  link      String?
+  isRead    Boolean              @default(false) @map("is_read")
+  createdAt DateTime             @default(now()) @map("created_at")
+  readAt    DateTime?            @map("read_at")
+
+  @@index([isRead, createdAt])
+  @@map("notifications")
 }

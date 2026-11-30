@@ -67,6 +67,11 @@ export const mastersRoutes = new Hono()
     const attribute = await mastersService.updateAttribute(id, data)
     return c.json({ data: attribute })
   })
+  .delete('/attributes/:id', async (c) => {
+    const id = Number(c.req.param('id'))
+    const result = await mastersService.deleteAttribute(id)
+    return c.json({ data: result })
+  })
   .get('/categories/:id/attributes', async (c) => {
     const id = Number(c.req.param('id'))
     const attributes = await mastersService.getCategoryAttributes(id)

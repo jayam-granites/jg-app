@@ -2,9 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023"],
+    "resolveJsonModule": true,
     "paths": {
       "#/*": ["./apps/api/src/*"]
     }
   },
-  "include": ["src", "prisma/seed.ts"]
+  "include": ["src", "prisma/**/*.ts"]
 }

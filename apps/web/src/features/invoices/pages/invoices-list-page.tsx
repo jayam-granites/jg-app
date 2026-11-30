@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { CheckCircle2, Download, FileText, Plus, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet } from 'lucide-react'
+import { CheckCircle2, Download, Eye, FileText, Plus, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction, DataTableBulkAction } from '@/shared/components/data-table'
@@ -17,6 +17,7 @@ import { buildInvoicePdf, buildOriginalBillPdf, buildTransportBillPdf, downloadI
 import { CloseSaleDialog } from '../components/close-sale-dialog'
 import { BrokerCommissionDialog } from '../components/broker-commission-dialog'
 import { RecordInvoicePaymentDialog } from '../components/record-invoice-payment-dialog'
+import { InvoicePdfPreviewDialog } from '../components/invoice-pdf-preview-dialog'
 import { InvoiceInsightDrawer } from '@/features/reports/components/insight-drawer'
 import { useAuth } from '@/providers/auth'
 
@@ -48,6 +49,7 @@ function InvoicesListPage() {
   const [commissionInvoice, setCommissionInvoice] = useState<InvoiceRow | null>(null)
   const [paymentInvoice, setPaymentInvoice] = useState<any | null>(null)
   const [insightInvoiceId, setInsightInvoiceId] = useState<number | null>(null)
+  const [pdfPreviewInvoice, setPdfPreviewInvoice] = useState<any | null>(null)
 
   const invoices = invoicesRes?.data ?? []
   const statusMap = useMemo(
@@ -89,6 +91,14 @@ function InvoicesListPage() {
         onClick: (item) => navigate({ to: '/invoices/$id', params: { id: String(item.id) } }),
       },
       ...insightActions,
+      {
+        label: 'PDF Bill Preview',
+        icon: Eye,
+        onClick: (item) => {
+          const invoice = findInvoice(item)
+          if (invoice) setPdfPreviewInvoice(invoice)
+        },
+      },
       {
         label: 'Record Payment',
         icon: Wallet,
@@ -301,6 +311,11 @@ function InvoicesListPage() {
         invoice={paymentInvoice}
         open={paymentInvoice !== null}
         onOpenChange={(open) => { if (!open) setPaymentInvoice(null) }}
+      />
+      <InvoicePdfPreviewDialog
+        invoice={pdfPreviewInvoice}
+        open={pdfPreviewInvoice !== null}
+        onOpenChange={(open) => { if (!open) setPdfPreviewInvoice(null) }}
       />
       <InvoiceInsightDrawer
         invoiceId={insightInvoiceId}

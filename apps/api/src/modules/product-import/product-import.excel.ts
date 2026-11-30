@@ -609,11 +609,36 @@ async function loadRequiredAttributes(categoryIds: number[]): Promise<Map<number
   const byCategory = new Map<number, string[]>()
   if (categoryIds.length === 0) return byCategory
 
+  // Include each category's ancestors so inherited attributes are required in
+  // import templates as well as in the product form.
+  const targetsByCategory = new Map<number, number[]>()
+  for (const categoryId of categoryIds) {
+    const chain = [categoryId]
+    const visited = new Set<number>([categoryId])
+    let current = await prisma.category.findUnique({
+      where: { id: categoryId },
+      select: { parentId: true },
+    })
+    while (current?.parentId && !visited.has(current.parentId) && visited.size < 50) {
+      visited.add(current.parentId)
+      chain.push(current.parentId)
+      current = await prisma.category.findUnique({
+        where: { id: current.parentId },
+        select: { parentId: true },
+      })
+    }
+    for (const sourceId of chain) {
+      const targets = targetsByCategory.get(sourceId) ?? []
+      if (!targets.includes(categoryId)) targets.push(categoryId)
+      targetsByCategory.set(sourceId, targets)
+    }
+  }
+
   const links = await prisma.categoryAttribute.findMany({
     where: {
       isActive: true,
       isRequired: true,
-      categoryId: { in: categoryIds },
+      categoryId: { in: [...targetsByCategory.keys()] },
       attribute: { isActive: true },
     },
     select: {
@@ -625,9 +650,11 @@ async function loadRequiredAttributes(categoryIds: number[]): Promise<Map<number
   for (const link of links) {
     const code = normalizeImportCell(link.attribute.code).replace(/\*+$/, '').trim()
     if (!code) continue
-    const codes = byCategory.get(link.categoryId) ?? []
-    if (!codes.some((existing) => normalizeKey(existing) === normalizeKey(code))) codes.push(code)
-    byCategory.set(link.categoryId, codes)
+    for (const targetId of targetsByCategory.get(link.categoryId) ?? []) {
+      const codes = byCategory.get(targetId) ?? []
+      if (!codes.some((existing) => normalizeKey(existing) === normalizeKey(code))) codes.push(code)
+      byCategory.set(targetId, codes)
+    }
   }
 
   return byCategory

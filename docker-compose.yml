@@ -35,6 +35,13 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3001}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
       EXPENSE_SCHEDULE_TIME_ZONE: ${EXPENSE_SCHEDULE_TIME_ZONE:-Asia/Kolkata}
+      # AES-256-GCM key (openssl rand -hex 32) for the OAuth state cookie and stored Drive tokens.
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+      # Must match an authorized redirect URI in Google Cloud Console.
+      BACKUP_OAUTH_REDIRECT_URI: ${BACKUP_OAUTH_REDIRECT_URI:-}
+      BACKUP_ENV_LABEL: ${BACKUP_ENV_LABEL:-prod}
+      BACKUP_TIMEZONE: ${BACKUP_TIMEZONE:-Asia/Kolkata}
+      BACKUP_TEMP_DIR: ${BACKUP_TEMP_DIR:-/app/backup}
       # Set all three WhatsApp values or none of them.
       WHATSAPP_API_URL: ${WHATSAPP_API_URL:-}
       WHATSAPP_API_KEY: ${WHATSAPP_API_KEY:-}
@@ -46,7 +53,7 @@ services:
     ports:
       - "${API_PORT:-3001}:3001"
     volumes:
-      # Daily pg_dump files from the API's backup worker land here.
+      # Staging area for dump files uploaded to Google Drive (cleaned after each run).
       - backup-data:/app/backup
     depends_on:
       db:

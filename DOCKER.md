@@ -59,16 +59,17 @@ docker compose run --rm api bun run --cwd apps/api prisma:seed
 # Prisma Studio (add a port mapping if needed)
 docker compose run --rm --service-ports api bun run --cwd apps/api prisma:studio
 
-# Restore a daily dump
-docker compose exec -T db pg_restore --no-owner --no-acl --clean \
-  -U admin -d jg_app < backup/2026-11-20.dump
+# Backups are uploaded to Google Drive from Settings → Backup & Restore.
+# Restore them from that same screen; it creates a pre-restore snapshot first.
 ```
 
-Daily `pg_dump` files are written to the `backup-data` volume mounted at
-`/app/backup` in the API container. Copy one out with:
+Backups are JSON logical dumps created by the API through `pg`, so `pg_dump` is
+not needed. During a backup or restore a temporary file is written to the
+`backup-data` volume mounted at `/app/backup` in the API container and deleted
+in a `finally` block. To inspect one while it exists:
 
 ```sh
-docker compose cp api:/app/backup/2026-11-20.dump ./backup/2026-11-20.dump
+docker compose cp api:/app/backup/db_backup_prod_2026-11-26_02-00-00_SCHEDULED.dump ./backup/
 ```
 
 ## Troubleshooting

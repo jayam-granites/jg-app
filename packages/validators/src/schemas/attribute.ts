@@ -1,9 +1,11 @@
-import { minLength, object, optional, pipe, string, boolean, array } from 'valibot'
+import { minLength, object, optional, pipe, string, boolean, array, number, nullable } from 'valibot'
 
 export const CreateAttributeSchema = object({
-  code: pipe(
-    string('Attribute code must be a string'),
-    minLength(1, 'Attribute code is required'),
+  code: optional(
+    pipe(
+      string('Attribute code must be a string'),
+      minLength(1, 'Attribute code is required'),
+    ),
   ),
   name: pipe(
     string('Attribute name must be a string'),
@@ -11,13 +13,15 @@ export const CreateAttributeSchema = object({
   ),
   values: optional(array(pipe(string('Attribute value must be a string'), minLength(1, 'Value is required')))),
   isActive: optional(boolean()),
+  categoryId: optional(nullable(number('Category must be a valid number'))),
 })
 
 export type CreateAttributeFormData = {
-  code: string
+  code?: string
   name: string
   values?: string[]
   isActive?: boolean
+  categoryId?: number | null
 }
 
 export const UpdateAttributeSchema = object({
@@ -25,6 +29,7 @@ export const UpdateAttributeSchema = object({
   name: optional(pipe(string('Attribute name must be a string'), minLength(1, 'Attribute name is required'))),
   values: optional(array(pipe(string('Attribute value must be a string'), minLength(1, 'Value is required')))),
   isActive: optional(boolean()),
+  categoryId: optional(nullable(number('Category must be a valid number'))),
 })
 
 export type UpdateAttributeFormData = {
@@ -32,4 +37,5 @@ export type UpdateAttributeFormData = {
   name?: string
   values?: string[]
   isActive?: boolean
+  categoryId?: number | null
 }

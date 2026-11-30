@@ -3,8 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Plus, CreditCard } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { AccountTypeBadge, AccountTypeIcon, OwnerTagBadge } from '@/features/accounts/account-display'
 
 export const Route = createFileRoute('/accounts/')({
   component: AccountsPage,
@@ -18,6 +19,9 @@ function AccountsPage() {
   const queryClient = useQueryClient()
   const [showAdjustment, setShowAdjustment] = useState(false)
   const [adjustForm, setAdjustForm] = useState({ accountId: 0, type: 'CREDIT', amount: 0, note: '' })
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editFocus, setEditFocus] = useState<'name' | 'owner'>('name')
+  const [editForm, setEditForm] = useState({ name: '', ownerTag: '' })
 
   const { data: accounts = [] } = useQuery({
     queryKey: ['accounts'],
@@ -38,6 +42,34 @@ function AccountsPage() {
       setAdjustForm({ accountId: 0, type: 'CREDIT', amount: 0, note: '' })
     },
   })
+
+  const updateAccountMutation = useMutation({
+    mutationFn: async ({ id, name, ownerTag }: { id: number; name: string; ownerTag: string }) => {
+      const res = await api.accounts[':id'].$put({
+        param: { id: String(id) },
+        json: { name, ownerTag },
+      })
+      return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      queryClient.invalidateQueries({ queryKey: ['account'] })
+      setEditingId(null)
+    },
+  })
+
+  function startEdit(account: any, focus: 'name' | 'owner' = 'name') {
+    setEditingId(account.id)
+    setEditFocus(focus)
+    setEditForm({ name: account.name ?? '', ownerTag: account.ownerTag ?? '' })
+  }
+
+  function saveEdit() {
+    if (editingId === null) return
+    const name = editForm.name.trim()
+    if (!name) return
+    updateAccountMutation.mutate({ id: editingId, name, ownerTag: editForm.ownerTag.trim() })
+  }
 
   const cashAccounts = accounts.filter((a: any) => a.type === 'CASH')
   const upiAccounts = accounts.filter((a: any) => a.type === 'UPI')
@@ -181,30 +213,94 @@ function AccountsPage() {
                 </tr>
               </thead>
               <tbody>
-                {accounts.map((account: any) => (
-                  <tr key={account.id} className="border-b">
-                    <td className="p-2 flex items-center gap-2">
-                      <CreditCard className="size-4" />
-                      {account.name}
-                    </td>
-                    <td className="p-2">{account.type}</td>
-                    <td className="p-2">{account.ownerTag || '-'}</td>
-                    <td className="p-2 text-right">{formatCurrency(Number(account.initialBalance || 0))}</td>
-                    <td className="p-2 text-right font-medium">{formatCurrency(Number(account.currentBalance || 0))}</td>
-                    <td className="p-2 text-right">
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link to="/accounts/$id" params={{ id: String(account.id) }}>
-                          Statement
-                        </Link>
-                      </Button>
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link to="/accounts/$id/edit" params={{ id: String(account.id) }}>
-                          Edit
-                        </Link>
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                {accounts.map((account: any) => {
+                  const isEditing = editingId === account.id
+                  return (
+                    <tr key={account.id} className="group border-b">
+                      <td className="p-2">
+                        {isEditing ? (
+                          <div className="flex items-center gap-2">
+                            <AccountTypeIcon type={account.type} />
+                            <input
+                              autoFocus={editFocus === 'name'}
+                              className="w-full min-w-36 rounded-md border px-2 py-1"
+                              value={editForm.name}
+                              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') saveEdit()
+                                if (e.key === 'Escape') setEditingId(null)
+                              }}
+                              aria-label="Account name"
+                            />
+                            <Button
+                              size="sm"
+                              onClick={saveEdit}
+                              disabled={updateAccountMutation.isPending || !editForm.name.trim()}
+                            >
+                              Save
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditingId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-muted/60"
+                            onClick={() => startEdit(account)}
+                            title="Edit account name and owner tag"
+                          >
+                            <AccountTypeIcon type={account.type} />
+                            <span className="truncate">{account.name}</span>
+                            <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                          </button>
+                        )}
+                      </td>
+                      <td className="p-2">
+                        <AccountTypeBadge type={account.type} />
+                      </td>
+                      <td className="p-2">
+                        {isEditing ? (
+                          <input
+                            autoFocus={editFocus === 'owner'}
+                            className="w-full min-w-32 rounded-md border px-2 py-1"
+                            value={editForm.ownerTag}
+                            onChange={(e) => setEditForm({ ...editForm, ownerTag: e.target.value })}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') saveEdit()
+                              if (e.key === 'Escape') setEditingId(null)
+                            }}
+                            placeholder="Owner tag"
+                            aria-label="Owner tag"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className="flex items-center gap-1.5 rounded-md px-1 py-1 hover:bg-muted/60"
+                            onClick={() => startEdit(account, 'owner')}
+                            title="Edit owner details"
+                          >
+                            <OwnerTagBadge tag={account.ownerTag} />
+                            <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                          </button>
+                        )}
+                      </td>
+                      <td className="p-2 text-right">{formatCurrency(Number(account.initialBalance || 0))}</td>
+                      <td className="p-2 text-right font-medium">{formatCurrency(Number(account.currentBalance || 0))}</td>
+                      <td className="p-2 text-right">
+                        <Button variant="ghost" size="sm" asChild>
+                          <Link to="/accounts/$id" params={{ id: String(account.id) }}>
+                            Statement
+                          </Link>
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

@@ -1,0 +1,3341 @@
+{
+  "categories": [
+    {
+      "name": "Granites",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Sanitaryware",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Door Bit",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Beading",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Photo",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Sink",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Jali",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Side Cutting",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Kota Stone",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Home Accessories",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Spacer",
+      "parent": null,
+      "type": "PRODUCT",
+      "isActive": true
+    },
+    {
+      "name": "Granite Tiles",
+      "parent": "Granites",
+      "type": "PRODUCT",
+      "isActive": true
+    }
+  ],
+  "units": [
+    {
+      "code": "MG",
+      "name": "Milligram",
+      "isActive": true
+    },
+    {
+      "code": "G",
+      "name": "Gram (gm)",
+      "isActive": true
+    },
+    {
+      "code": "KG",
+      "name": "Kilogram",
+      "isActive": true
+    },
+    {
+      "code": "ML",
+      "name": "Milliliter",
+      "isActive": true
+    },
+    {
+      "code": "L",
+      "name": "Liter (ltr)",
+      "isActive": true
+    },
+    {
+      "code": "PC",
+      "name": "Piece (pcs)",
+      "isActive": true
+    },
+    {
+      "code": "NOS",
+      "name": "Numbers (nos)",
+      "isActive": true
+    },
+    {
+      "code": "PAIR",
+      "name": "Pair",
+      "isActive": true
+    },
+    {
+      "code": "PKT",
+      "name": "Packet (pkt)",
+      "isActive": true
+    },
+    {
+      "code": "BOX",
+      "name": "Box",
+      "isActive": true
+    },
+    {
+      "code": "BAG",
+      "name": "Bag / Sack",
+      "isActive": true
+    },
+    {
+      "code": "BTL",
+      "name": "Bottle (btl)",
+      "isActive": true
+    },
+    {
+      "code": "CAN",
+      "name": "Can / Tin",
+      "isActive": true
+    },
+    {
+      "code": "JAR",
+      "name": "Jar",
+      "isActive": true
+    },
+    {
+      "code": "POUCH",
+      "name": "Pouch / Sachet",
+      "isActive": true
+    },
+    {
+      "code": "BDL",
+      "name": "Bundle (bdl)",
+      "isActive": true
+    },
+    {
+      "code": "TUBE",
+      "name": "Tube",
+      "isActive": true
+    },
+    {
+      "code": "MM",
+      "name": "Millimeter",
+      "isActive": true
+    },
+    {
+      "code": "CM",
+      "name": "Centimeter",
+      "isActive": true
+    },
+    {
+      "code": "M",
+      "name": "Meter (mtr)",
+      "isActive": true
+    },
+    {
+      "code": "IN",
+      "name": "Inch",
+      "isActive": true
+    },
+    {
+      "code": "FT",
+      "name": "Foot",
+      "isActive": true
+    },
+    {
+      "code": "SQFT",
+      "name": "Square Foot (sq. ft)",
+      "isActive": true
+    },
+    {
+      "code": "SQM",
+      "name": "Square Meter (sq. m)",
+      "isActive": true
+    },
+    {
+      "code": "SLABS",
+      "name": "Slab (slabs)",
+      "isActive": true
+    }
+  ],
+  "attributes": [
+    {
+      "code": "TYPE",
+      "name": "Type",
+      "ownerCategory": "Granites",
+      "isActive": true
+    },
+    {
+      "code": "SIZE",
+      "name": "Size",
+      "ownerCategory": "Granite Tiles",
+      "isActive": true
+    },
+    {
+      "code": "THICNESS",
+      "name": "Thicness",
+      "ownerCategory": "Granite Tiles",
+      "isActive": true
+    },
+    {
+      "code": "BRAND",
+      "name": "Brand",
+      "ownerCategory": "Sanitaryware",
+      "isActive": true
+    },
+    {
+      "code": "FEET",
+      "name": "Feet",
+      "ownerCategory": "Door Bit",
+      "isActive": true
+    },
+    {
+      "code": "BEEDING_TYPE",
+      "name": "Beeding Type",
+      "ownerCategory": "Beading",
+      "isActive": true
+    },
+    {
+      "code": "BEEDING_FEET",
+      "name": "Beeding Feet",
+      "ownerCategory": "Beading",
+      "isActive": true
+    },
+    {
+      "code": "PHOTO_TYPE",
+      "name": "Photo Type",
+      "ownerCategory": "Photo",
+      "isActive": true
+    },
+    {
+      "code": "PHOTO_SIZE",
+      "name": "Photo Size",
+      "ownerCategory": "Photo",
+      "isActive": true
+    },
+    {
+      "code": "SINK_TYPE",
+      "name": "Sink Type",
+      "ownerCategory": "Sink",
+      "isActive": true
+    },
+    {
+      "code": "SINK_SIZE",
+      "name": "Sink Size",
+      "ownerCategory": "Sink",
+      "isActive": true
+    },
+    {
+      "code": "JALI_SIZE",
+      "name": "Jali Size",
+      "ownerCategory": "Jali",
+      "isActive": true
+    },
+    {
+      "code": "JALI_TYPE",
+      "name": "Jali Type",
+      "ownerCategory": "Jali",
+      "isActive": true
+    },
+    {
+      "code": "JALI_DESIGN",
+      "name": "Jali Design",
+      "ownerCategory": "Jali",
+      "isActive": true
+    },
+    {
+      "code": "SIDE_CUTTING_COLOR",
+      "name": "Side Cutting Color",
+      "ownerCategory": "Side Cutting",
+      "isActive": true
+    },
+    {
+      "code": "KOTA_TYPE",
+      "name": "Kota Type",
+      "ownerCategory": "Kota Stone",
+      "isActive": true
+    },
+    {
+      "code": "KOTA_SIZE",
+      "name": "Kota Size",
+      "ownerCategory": "Kota Stone",
+      "isActive": true
+    },
+    {
+      "code": "ACCESSORIES_TYPE",
+      "name": "Accessories Type",
+      "ownerCategory": "Home Accessories",
+      "isActive": true
+    },
+    {
+      "code": "ACCESSORIES_SIZE",
+      "name": "Accessories Size",
+      "ownerCategory": "Home Accessories",
+      "isActive": true
+    },
+    {
+      "code": "ACCESSORIES_COLOR",
+      "name": "Accessories Color",
+      "ownerCategory": "Home Accessories",
+      "isActive": true
+    },
+    {
+      "code": "GAP",
+      "name": "Gap",
+      "ownerCategory": "Spacer",
+      "isActive": true
+    },
+    {
+      "code": "GAP_COLOR",
+      "name": "Gap Color",
+      "ownerCategory": "Spacer",
+      "isActive": true
+    }
+  ],
+  "categoryAttributes": [
+    {
+      "category": "Granites",
+      "attribute": "TYPE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Sanitaryware",
+      "attribute": "BRAND",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Door Bit",
+      "attribute": "FEET",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Beading",
+      "attribute": "BEEDING_TYPE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Beading",
+      "attribute": "BEEDING_FEET",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Photo",
+      "attribute": "PHOTO_TYPE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Photo",
+      "attribute": "PHOTO_SIZE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Sink",
+      "attribute": "SINK_TYPE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Sink",
+      "attribute": "SINK_SIZE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Jali",
+      "attribute": "JALI_SIZE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Jali",
+      "attribute": "JALI_TYPE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Jali",
+      "attribute": "JALI_DESIGN",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Side Cutting",
+      "attribute": "SIDE_CUTTING_COLOR",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Home Accessories",
+      "attribute": "ACCESSORIES_COLOR",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Home Accessories",
+      "attribute": "ACCESSORIES_SIZE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Home Accessories",
+      "attribute": "ACCESSORIES_TYPE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Kota Stone",
+      "attribute": "KOTA_SIZE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Kota Stone",
+      "attribute": "KOTA_TYPE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Spacer",
+      "attribute": "GAP",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Spacer",
+      "attribute": "GAP_COLOR",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Granite Tiles",
+      "attribute": "SIZE",
+      "isRequired": true,
+      "isActive": true
+    },
+    {
+      "category": "Granite Tiles",
+      "attribute": "THICNESS",
+      "isRequired": true,
+      "isActive": true
+    }
+  ],
+  "attributeValues": [
+    {
+      "attribute": "TYPE",
+      "value": "Polished",
+      "isActive": true
+    },
+    {
+      "attribute": "TYPE",
+      "value": "Leather",
+      "isActive": true
+    },
+    {
+      "attribute": "TYPE",
+      "value": "Flamed",
+      "isActive": true
+    },
+    {
+      "attribute": "BRAND",
+      "value": "Alpine",
+      "isActive": true
+    },
+    {
+      "attribute": "BRAND",
+      "value": "Wing Gress",
+      "isActive": true
+    },
+    {
+      "attribute": "FEET",
+      "value": "3 Feet",
+      "isActive": true
+    },
+    {
+      "attribute": "BEEDING_TYPE",
+      "value": "Granite",
+      "isActive": true
+    },
+    {
+      "attribute": "BEEDING_FEET",
+      "value": "2 Feet",
+      "isActive": true
+    },
+    {
+      "attribute": "PHOTO_TYPE",
+      "value": "God",
+      "isActive": true
+    },
+    {
+      "attribute": "PHOTO_TYPE",
+      "value": "Devil",
+      "isActive": true
+    },
+    {
+      "attribute": "PHOTO_SIZE",
+      "value": "Small",
+      "isActive": true
+    },
+    {
+      "attribute": "PHOTO_SIZE",
+      "value": "Big",
+      "isActive": true
+    },
+    {
+      "attribute": "SINK_TYPE",
+      "value": "Granite",
+      "isActive": true
+    },
+    {
+      "attribute": "SINK_TYPE",
+      "value": "Kadapa",
+      "isActive": true
+    },
+    {
+      "attribute": "SINK_SIZE",
+      "value": "1 1/2 X 1 1/2",
+      "isActive": true
+    },
+    {
+      "attribute": "SINK_SIZE",
+      "value": "2 X 1 1/2",
+      "isActive": true
+    },
+    {
+      "attribute": "SINK_SIZE",
+      "value": "2X2",
+      "isActive": true
+    },
+    {
+      "attribute": "JALI_SIZE",
+      "value": "8\" X 8\"",
+      "isActive": true
+    },
+    {
+      "attribute": "JALI_TYPE",
+      "value": "Gujarat",
+      "isActive": true
+    },
+    {
+      "attribute": "JALI_TYPE",
+      "value": "Kerala",
+      "isActive": true
+    },
+    {
+      "attribute": "JALI_DESIGN",
+      "value": "Camp",
+      "isActive": true
+    },
+    {
+      "attribute": "JALI_DESIGN",
+      "value": "Jubra",
+      "isActive": true
+    },
+    {
+      "attribute": "SIZE",
+      "value": "2\"X4\"",
+      "isActive": true
+    },
+    {
+      "attribute": "THICNESS",
+      "value": "10MM",
+      "isActive": true
+    },
+    {
+      "attribute": "THICNESS",
+      "value": "20MM",
+      "isActive": true
+    },
+    {
+      "attribute": "THICNESS",
+      "value": "50MM",
+      "isActive": true
+    },
+    {
+      "attribute": "THICNESS",
+      "value": "30MM",
+      "isActive": true
+    },
+    {
+      "attribute": "SIDE_CUTTING_COLOR",
+      "value": "Red",
+      "isActive": true
+    },
+    {
+      "attribute": "SIDE_CUTTING_COLOR",
+      "value": "Black",
+      "isActive": true
+    },
+    {
+      "attribute": "KOTA_TYPE",
+      "value": "Matt",
+      "isActive": true
+    },
+    {
+      "attribute": "KOTA_SIZE",
+      "value": "2\" X 2\"",
+      "isActive": true
+    },
+    {
+      "attribute": "SIZE",
+      "value": "2\" X 2\"",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_TYPE",
+      "value": "Ammi (Grinding Stone / Silbatta)",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_TYPE",
+      "value": "Inji Stone (Ginger Crushing Stone / Mortar & Pestle)",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_TYPE",
+      "value": "Attukal (Wet Grinder Stone)",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_TYPE",
+      "value": "Sappathi Stone (Chappadi Slab)",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_SIZE",
+      "value": "Regular",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_SIZE",
+      "value": "Small",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_SIZE",
+      "value": "Big",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_SIZE",
+      "value": "18\" X 12\"",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_SIZE",
+      "value": "12\" X 8\"",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_SIZE",
+      "value": "10\" X 6\"",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_SIZE",
+      "value": "12\" X12\"",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_COLOR",
+      "value": "Red",
+      "isActive": true
+    },
+    {
+      "attribute": "ACCESSORIES_COLOR",
+      "value": "Black",
+      "isActive": true
+    },
+    {
+      "attribute": "GAP",
+      "value": "2MM",
+      "isActive": true
+    },
+    {
+      "attribute": "GAP",
+      "value": "3MM",
+      "isActive": true
+    },
+    {
+      "attribute": "GAP",
+      "value": "4MM",
+      "isActive": true
+    },
+    {
+      "attribute": "GAP",
+      "value": "5MM",
+      "isActive": true
+    },
+    {
+      "attribute": "GAP_COLOR",
+      "value": "Green",
+      "isActive": true
+    },
+    {
+      "attribute": "GAP_COLOR",
+      "value": "White",
+      "isActive": true
+    }
+  ],
+  "products": [
+    {
+      "name": "Madam Palli Lichi",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "1",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "MAD--LEA-PAL-LIC-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rajasthan Black",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "2",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "RAJ-BLK-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Star Blue",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "3",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "STA-BLU-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Nano Black Tiles",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "4",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "NAN-BLK-POL-TIL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Majestic Black",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "5",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "MAJ-BLK-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tan Lichi",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "TAN--LEA-LIC-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "120",
+          "sellingPrice": "120",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Black Markino",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "BLA--POL-MAR-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "BLA--LEA-MAR-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "128",
+          "sellingPrice": "128",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tan Red",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "TAN-RED-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "120",
+          "sellingPrice": "120",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TAN-RED-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "118",
+          "sellingPrice": "118",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "K.K. Orange",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "K-ORG-POL-K-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "115",
+          "sellingPrice": "115",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "K-ORG-LEA-K-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Silver Grey",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "SIL-GRY-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "95",
+          "sellingPrice": "95",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "SIL-GRY-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "95",
+          "sellingPrice": "95",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Silver Black",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "SIL-BLK-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Paradiso Browny",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "PAR--POL-BRO-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "80",
+          "sellingPrice": "80",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Kadla Grey",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "KAD-GRY-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "190",
+          "sellingPrice": "190",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cherry Red",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "CHE-RED-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "CHE-RED-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "128",
+          "sellingPrice": "128",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tiger Red",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "TIG-RED-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "155",
+          "sellingPrice": "155",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TIG-RED-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Green Black",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "GRE-BLK-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "175",
+          "sellingPrice": "175",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Black Forest",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "BLA--POL-FOR-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "138",
+          "sellingPrice": "138",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Black Pearl",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "BLA--POL-PEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "128",
+          "sellingPrice": "128",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Laha Red [2X1] 10MM",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "LAH-RED-POL-2X1-10M-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "138",
+          "sellingPrice": "138",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tiger Black",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "TIG-BLK-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "128",
+          "sellingPrice": "128",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mapple Red Lichi",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "MAP-RED-LEA-LIC-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Royal Blue",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "ROY-BLU-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "128",
+          "sellingPrice": "128",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "ROY-BLU-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Safari Blue",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "SAF-BLU-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "120",
+          "sellingPrice": "120",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lichi Brown",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "LIC-BRN-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "120",
+          "sellingPrice": "120",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tan Blue",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "TAN-BLU-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "120",
+          "sellingPrice": "120",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TAN-BLU-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Galaxy Black",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "GAL-BLK-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "200",
+          "sellingPrice": "200",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Paradiso Grey",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "PAR-GRY-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "90",
+          "sellingPrice": "90",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Paradiso Pink",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "PAR-PNK-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Paradiso Red",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "PAR-RED-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Asion Top",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "ASI--POL-TOP-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "128",
+          "sellingPrice": "128",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Z - Black",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "Z-BLK-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "185",
+          "sellingPrice": "185",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "Z-BLK-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "185",
+          "sellingPrice": "185",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Coffee Lichi",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "COF--LEA-LIC-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "138",
+          "sellingPrice": "138",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Marry Gold",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "MAR-GLD-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "180",
+          "sellingPrice": "180",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tan Brown",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "TAN-BRN-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Z - Black Dot",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "Z-BLK-POL-DOT-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "180",
+          "sellingPrice": "180",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mapple Red",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "MAP-RED-LEA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "138",
+          "sellingPrice": "138",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Leather",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Kuppam Grey",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "KUP-GRY-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "80",
+          "sellingPrice": "80",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sira Grey",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "SIR-GRY-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "128",
+          "sellingPrice": "128",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "SIR-GRY-FLA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "125",
+          "sellingPrice": "125",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Flamed",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "S-White",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "S-WHT-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "88",
+          "sellingPrice": "88",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "S-WHT-FLA-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "98",
+          "sellingPrice": "98",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Flamed",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Puspa Wood",
+      "category": "Granites",
+      "description": null,
+      "hsnCode": null,
+      "lotNumber": null,
+      "widthReduction": "0",
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "PUS--POL-WOO-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "190",
+          "sellingPrice": "190",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sanitaryware",
+      "category": "Sanitaryware",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "SAN--ALP-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "BRAND",
+              "value": "Alpine",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "SAN--WIN-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "BRAND",
+              "value": "Wing Gress",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Door Bit",
+      "category": "Door Bit",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "3--FEE-DOO-BIT-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "FEET",
+              "value": "3 Feet",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Beading",
+      "category": "Beading",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "BEA--GRA-2FE-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "BEEDING_TYPE",
+              "value": "Granite",
+              "isActive": true
+            },
+            {
+              "attribute": "BEEDING_FEET",
+              "value": "2 Feet",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ceramic Tiles - Photo",
+      "category": "Photo",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "CER--DEV-BIG-TIL-PHO-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "PHOTO_TYPE",
+              "value": "Devil",
+              "isActive": true
+            },
+            {
+              "attribute": "PHOTO_SIZE",
+              "value": "Big",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "CER--DEV-SMA-TIL-PHO-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "PHOTO_TYPE",
+              "value": "Devil",
+              "isActive": true
+            },
+            {
+              "attribute": "PHOTO_SIZE",
+              "value": "Small",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "CER--GOD-BIG-TIL-PHO-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "PHOTO_TYPE",
+              "value": "God",
+              "isActive": true
+            },
+            {
+              "attribute": "PHOTO_SIZE",
+              "value": "Big",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "CER--GOD-SMA-TIL-PHO-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "PHOTO_TYPE",
+              "value": "God",
+              "isActive": true
+            },
+            {
+              "attribute": "PHOTO_SIZE",
+              "value": "Small",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sink",
+      "category": "Sink",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "SIN--KAD-112-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "SINK_TYPE",
+              "value": "Kadapa",
+              "isActive": true
+            },
+            {
+              "attribute": "SINK_SIZE",
+              "value": "1 1/2 X 1 1/2",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "SIN--KAD-2X1-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "SINK_TYPE",
+              "value": "Kadapa",
+              "isActive": true
+            },
+            {
+              "attribute": "SINK_SIZE",
+              "value": "2 X 1 1/2",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "SIN--KAD-2X2-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "SINK_TYPE",
+              "value": "Kadapa",
+              "isActive": true
+            },
+            {
+              "attribute": "SINK_SIZE",
+              "value": "2X2",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Jali",
+      "category": "Jali",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "JAL--GUJ-8X8-CAM-001",
+          "unit": "PC",
+          "secondaryUnit": "BOX",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "JALI_SIZE",
+              "value": "8\" X 8\"",
+              "isActive": true
+            },
+            {
+              "attribute": "JALI_TYPE",
+              "value": "Gujarat",
+              "isActive": true
+            },
+            {
+              "attribute": "JALI_DESIGN",
+              "value": "Camp",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "JAL--GUJ-8X8-JUB-001",
+          "unit": "PC",
+          "secondaryUnit": "BOX",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "JALI_SIZE",
+              "value": "8\" X 8\"",
+              "isActive": true
+            },
+            {
+              "attribute": "JALI_TYPE",
+              "value": "Gujarat",
+              "isActive": true
+            },
+            {
+              "attribute": "JALI_DESIGN",
+              "value": "Jubra",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "JAL--KER-8X8-CAM-001",
+          "unit": "PC",
+          "secondaryUnit": "BOX",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "JALI_SIZE",
+              "value": "8\" X 8\"",
+              "isActive": true
+            },
+            {
+              "attribute": "JALI_TYPE",
+              "value": "Kerala",
+              "isActive": true
+            },
+            {
+              "attribute": "JALI_DESIGN",
+              "value": "Camp",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "JAL--KER-8X8-JUB-001",
+          "unit": "PC",
+          "secondaryUnit": "BOX",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "JALI_SIZE",
+              "value": "8\" X 8\"",
+              "isActive": true
+            },
+            {
+              "attribute": "JALI_TYPE",
+              "value": "Kerala",
+              "isActive": true
+            },
+            {
+              "attribute": "JALI_DESIGN",
+              "value": "Jubra",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Paradiso Tiles",
+      "category": "Granite Tiles",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "PAR--POL-2X4-30M-TIL-002",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            },
+            {
+              "attribute": "SIZE",
+              "value": "2\"X4\"",
+              "isActive": true
+            },
+            {
+              "attribute": "THICNESS",
+              "value": "30MM",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "PAR--POL-2X2-50M-TIL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            },
+            {
+              "attribute": "SIZE",
+              "value": "2\" X 2\"",
+              "isActive": true
+            },
+            {
+              "attribute": "THICNESS",
+              "value": "50MM",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Side Cutting Tiles",
+      "category": "Side Cutting",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "SID-BLK-CUT-TIL-001",
+          "unit": "BOX",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "SIDE_CUTTING_COLOR",
+              "value": "Black",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "SID-RED-CUT-TIL-001",
+          "unit": "BOX",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "SIDE_CUTTING_COLOR",
+              "value": "Red",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "KOTTA STONE",
+      "category": "Kota Stone",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "KOT--MAT-2X2-STO-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "KOTA_TYPE",
+              "value": "Matt",
+              "isActive": true
+            },
+            {
+              "attribute": "KOTA_SIZE",
+              "value": "2\" X 2\"",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Traditional Stoneware",
+      "category": "Home Accessories",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "KIT-BLK-SAP-REG-ACC-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "ACCESSORIES_TYPE",
+              "value": "Sappathi Stone (Chappadi Slab)",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_SIZE",
+              "value": "Regular",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_COLOR",
+              "value": "Black",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "KIT-BLK-AMM-18X-ACC-001",
+          "unit": "PAIR",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "ACCESSORIES_TYPE",
+              "value": "Ammi (Grinding Stone / Silbatta)",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_SIZE",
+              "value": "18\" X 12\"",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_COLOR",
+              "value": "Black",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "KIT-RED-AMM-18X-ACC-001",
+          "unit": "PAIR",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "ACCESSORIES_TYPE",
+              "value": "Ammi (Grinding Stone / Silbatta)",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_SIZE",
+              "value": "18\" X 12\"",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_COLOR",
+              "value": "Red",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "KIT-BLK-AMM-12X-ACC-001",
+          "unit": "PAIR",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "ACCESSORIES_TYPE",
+              "value": "Ammi (Grinding Stone / Silbatta)",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_SIZE",
+              "value": "12\" X 8\"",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_COLOR",
+              "value": "Black",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "KIT-BLK-AMM-10X-ACC-001",
+          "unit": "PAIR",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "ACCESSORIES_TYPE",
+              "value": "Ammi (Grinding Stone / Silbatta)",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_SIZE",
+              "value": "10\" X 6\"",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_COLOR",
+              "value": "Black",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TRA-BLK-ATT-BIG-STO-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "ACCESSORIES_TYPE",
+              "value": "Attukal (Wet Grinder Stone)",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_SIZE",
+              "value": "Big",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_COLOR",
+              "value": "Black",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TRA-BLK-ATT-SMA-STO-001",
+          "unit": "PC",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "ACCESSORIES_TYPE",
+              "value": "Attukal (Wet Grinder Stone)",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_SIZE",
+              "value": "Small",
+              "isActive": true
+            },
+            {
+              "attribute": "ACCESSORIES_COLOR",
+              "value": "Black",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tile Spacer",
+      "category": "Spacer",
+      "description": "",
+      "hsnCode": "",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "TIL-GRN-2MM-SPA-001",
+          "unit": "PKT",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "GAP",
+              "value": "2MM",
+              "isActive": true
+            },
+            {
+              "attribute": "GAP_COLOR",
+              "value": "Green",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TIL-WHT-2MM-SPA-001",
+          "unit": "PKT",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "GAP",
+              "value": "2MM",
+              "isActive": true
+            },
+            {
+              "attribute": "GAP_COLOR",
+              "value": "White",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TIL-GRN-3MM-SPA-001",
+          "unit": "PKT",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "GAP",
+              "value": "3MM",
+              "isActive": true
+            },
+            {
+              "attribute": "GAP_COLOR",
+              "value": "Green",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TIL-WHT-3MM-SPA-001",
+          "unit": "PKT",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "GAP",
+              "value": "3MM",
+              "isActive": true
+            },
+            {
+              "attribute": "GAP_COLOR",
+              "value": "White",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TIL-GRN-4MM-SPA-001",
+          "unit": "PKT",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "GAP",
+              "value": "4MM",
+              "isActive": true
+            },
+            {
+              "attribute": "GAP_COLOR",
+              "value": "Green",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TIL-WHT-4MM-SPA-001",
+          "unit": "PKT",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "GAP",
+              "value": "4MM",
+              "isActive": true
+            },
+            {
+              "attribute": "GAP_COLOR",
+              "value": "White",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TIL-GRN-5MM-SPA-001",
+          "unit": "PKT",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "GAP",
+              "value": "5MM",
+              "isActive": true
+            },
+            {
+              "attribute": "GAP_COLOR",
+              "value": "Green",
+              "isActive": true
+            }
+          ]
+        },
+        {
+          "skuCode": "TIL-WHT-5MM-SPA-001",
+          "unit": "PKT",
+          "secondaryUnit": null,
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "GAP",
+              "value": "5MM",
+              "isActive": true
+            },
+            {
+              "attribute": "GAP_COLOR",
+              "value": "White",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ice White",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "ICE-WHT-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Andra White With Pink",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "AND-WHT-POL-WIT-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "30MM Green Kitchen Top",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "30M-GRN-POL-KIT-TOP-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Kuppam White",
+      "category": "Granites",
+      "description": "",
+      "hsnCode": "6802",
+      "lotNumber": "",
+      "widthReduction": null,
+      "isActive": true,
+      "variants": [
+        {
+          "skuCode": "KUP-WHT-POL-001",
+          "unit": "SQFT",
+          "secondaryUnit": "SLABS",
+          "mrp": "0",
+          "sellingPrice": "0",
+          "gstPercent": null,
+          "isActive": true,
+          "attributes": [
+            {
+              "attribute": "TYPE",
+              "value": "Polished",
+              "isActive": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "email": "mohan@jgapp.com",
+      "name": "Mohanraj",
+      "role": "superadmin",
+      "emailVerified": true,
+      "isSuspended": false
+    },
+    {
+      "email": "vijay@jgapp.com",
+      "name": "Vijay",
+      "role": "admin",
+      "emailVerified": true,
+      "isSuspended": false
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Current Account (Company)",
+      "type": "BANK_ACCOUNT",
+      "ownerTag": "Jayam Granites",
+      "initialBalance": "25015.06",
+      "currentBalance": "25015.06",
+      "isActive": true,
+      "transactions": [
+        {
+          "type": "INITIAL_BALANCE",
+          "amount": "25015.06",
+          "balanceAfter": "25015.06",
+          "referenceId": null,
+          "referenceType": "INITIAL_BALANCE",
+          "note": "Initial balance",
+          "transactionDate": "2026-11-26T17:11:41.234Z"
+        }
+      ]
+    },
+    {
+      "name": "Mohanraj (In Hand)",
+      "type": "CASH",
+      "ownerTag": "Mohanraj",
+      "initialBalance": "0",
+      "currentBalance": "0",
+      "isActive": true,
+      "transactions": []
+    },
+    {
+      "name": "Vijay (In Hand)",
+      "type": "CASH",
+      "ownerTag": "Vijay",
+      "initialBalance": "0",
+      "currentBalance": "0",
+      "isActive": true,
+      "transactions": []
+    },
+    {
+      "name": "Vijay UPI",
+      "type": "UPI",
+      "ownerTag": "Vijay",
+      "initialBalance": "0",
+      "currentBalance": "0",
+      "isActive": true,
+      "transactions": []
+    },
+    {
+      "name": "Mohanraj UPI",
+      "type": "UPI",
+      "ownerTag": "Mohanraj",
+      "initialBalance": "0",
+      "currentBalance": "0",
+      "isActive": true,
+      "transactions": []
+    }
+  ],
+  "settings": [
+    {
+      "key": "invoice.gstPercent",
+      "value": "18"
+    }
+  ],
+  "companySettings": [
+    {
+      "id": 1,
+      "companyName": "Jayam Granites",
+      "address": "Avinashi Road, Lingam Palayam Bus Stop, Palangarai (Vill), Tiruppur (Dt).",
+      "logoUrl": null,
+      "website": null,
+      "primaryPhone": "7530044200",
+      "secondaryPhone": "7530044722",
+      "email": "jayamgranitestn39@gmail.com",
+      "gstNumber": "33GSYPD6667L1ZS",
+      "panNumber": null,
+      "tanNumber": null,
+      "bankName": "HDFC BANK",
+      "accountHolderName": "JAYAM GRANITES",
+      "accountNumber": "50200097002262",
+      "ifscCode": "HDFC0002225",
+      "branch": "AVINASHI",
+      "upiId": "6382483513@hdfc",
+      "upiQrUrl": null
+    }
+  ],
+  "systemConfigurations": [],
+  "upiProfiles": [],
+  "invoiceNumberSequences": [
+    {
+      "scope": "gst",
+      "prefix": "INV/2627/",
+      "currentNumber": 0,
+      "paddingDigits": 3
+    },
+    {
+      "scope": "normal",
+      "prefix": "INV/",
+      "currentNumber": 0,
+      "paddingDigits": 3
+    }
+  ],
+  "lookupOptions": [
+    {
+      "group": "CATEGORY_TYPE",
+      "value": "PRODUCT",
+      "label": "Product",
+      "color": "default",
+      "sortOrder": 10,
+      "isActive": true
+    },
+    {
+      "group": "CATEGORY_TYPE",
+      "value": "EXPENSE",
+      "label": "Expense",
+      "color": "destructive",
+      "sortOrder": 20,
+      "isActive": true
+    },
+    {
+      "group": "CATEGORY_TYPE",
+      "value": "SERVICE",
+      "label": "Service",
+      "color": "secondary",
+      "sortOrder": 30,
+      "isActive": true
+    },
+    {
+      "group": "CATEGORY_TYPE",
+      "value": "PURCHASE",
+      "label": "Purchase",
+      "color": "secondary",
+      "sortOrder": 40,
+      "isActive": true
+    },
+    {
+      "group": "EXPENSE_FREQUENCY",
+      "value": "ONE_TIME",
+      "label": "One Time",
+      "color": null,
+      "sortOrder": 10,
+      "isActive": true
+    },
+    {
+      "group": "EXPENSE_FREQUENCY",
+      "value": "DAILY",
+      "label": "Daily",
+      "color": null,
+      "sortOrder": 20,
+      "isActive": true
+    },
+    {
+      "group": "EXPENSE_FREQUENCY",
+      "value": "WEEKLY",
+      "label": "Weekly",
+      "color": null,
+      "sortOrder": 30,
+      "isActive": true
+    },
+    {
+      "group": "EXPENSE_FREQUENCY",
+      "value": "MONTHLY",
+      "label": "Monthly",
+      "color": null,
+      "sortOrder": 40,
+      "isActive": true
+    },
+    {
+      "group": "EXPENSE_FREQUENCY",
+      "value": "CUSTOM",
+      "label": "Custom",
+      "color": null,
+      "sortOrder": 50,
+      "isActive": true
+    },
+    {
+      "group": "INVOICE_STATUS",
+      "value": "DRAFT",
+      "label": "Draft",
+      "color": "yellow",
+      "sortOrder": 10,
+      "isActive": true
+    },
+    {
+      "group": "INVOICE_STATUS",
+      "value": "PENDING",
+      "label": "Pending",
+      "color": "blue",
+      "sortOrder": 20,
+      "isActive": true
+    },
+    {
+      "group": "INVOICE_STATUS",
+      "value": "PARTIAL_PAID",
+      "label": "Partially Paid",
+      "color": "orange",
+      "sortOrder": 30,
+      "isActive": true
+    },
+    {
+      "group": "INVOICE_STATUS",
+      "value": "PAID",
+      "label": "Paid",
+      "color": "green",
+      "sortOrder": 40,
+      "isActive": true
+    },
+    {
+      "group": "INVOICE_STATUS",
+      "value": "CANCELLED",
+      "label": "Cancelled",
+      "color": "red",
+      "sortOrder": 50,
+      "isActive": true
+    },
+    {
+      "group": "ITEM_TYPE",
+      "value": "PRODUCT",
+      "label": "Product",
+      "color": null,
+      "sortOrder": 10,
+      "isActive": true
+    },
+    {
+      "group": "ITEM_TYPE",
+      "value": "SERVICE",
+      "label": "Service",
+      "color": null,
+      "sortOrder": 20,
+      "isActive": true
+    },
+    {
+      "group": "ITEM_TYPE",
+      "value": "CHARGE",
+      "label": "Charge",
+      "color": null,
+      "sortOrder": 30,
+      "isActive": true
+    },
+    {
+      "group": "PAYMENT_MODE",
+      "value": "Cash",
+      "label": "Cash",
+      "color": null,
+      "sortOrder": 10,
+      "isActive": true
+    },
+    {
+      "group": "PAYMENT_MODE",
+      "value": "Bank Transfer",
+      "label": "Bank Transfer",
+      "color": null,
+      "sortOrder": 20,
+      "isActive": true
+    },
+    {
+      "group": "PAYMENT_MODE",
+      "value": "UPI",
+      "label": "UPI",
+      "color": null,
+      "sortOrder": 30,
+      "isActive": true
+    },
+    {
+      "group": "PAYMENT_MODE",
+      "value": "Cheque",
+      "label": "Cheque",
+      "color": null,
+      "sortOrder": 40,
+      "isActive": true
+    },
+    {
+      "group": "PAYMENT_MODE",
+      "value": "Credit Card",
+      "label": "Credit Card",
+      "color": null,
+      "sortOrder": 50,
+      "isActive": true
+    },
+    {
+      "group": "PAYMENT_MODE",
+      "value": "Debit Card",
+      "label": "Debit Card",
+      "color": null,
+      "sortOrder": 60,
+      "isActive": true
+    },
+    {
+      "group": "PAYMENT_MODE",
+      "value": "Online Payment",
+      "label": "Online Payment",
+      "color": null,
+      "sortOrder": 70,
+      "isActive": true
+    },
+    {
+      "group": "PURCHASE_ORDER_STATUS",
+      "value": "DRAFT",
+      "label": "Draft",
+      "color": "yellow",
+      "sortOrder": 10,
+      "isActive": true
+    },
+    {
+      "group": "PURCHASE_ORDER_STATUS",
+      "value": "APPROVED",
+      "label": "Approved",
+      "color": "blue",
+      "sortOrder": 20,
+      "isActive": true
+    },
+    {
+      "group": "PURCHASE_ORDER_STATUS",
+      "value": "PARTIAL_RECEIVED",
+      "label": "Partially Received",
+      "color": "orange",
+      "sortOrder": 30,
+      "isActive": true
+    },
+    {
+      "group": "PURCHASE_ORDER_STATUS",
+      "value": "COMPLETED",
+      "label": "Completed",
+      "color": "green",
+      "sortOrder": 40,
+      "isActive": true
+    },
+    {
+      "group": "PURCHASE_ORDER_STATUS",
+      "value": "CANCELLED",
+      "label": "Cancelled",
+      "color": "red",
+      "sortOrder": 50,
+      "isActive": true
+    }
+  ]
+}

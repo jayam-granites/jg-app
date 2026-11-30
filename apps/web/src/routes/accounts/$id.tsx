@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ArrowLeft } from 'lucide-react'
 import { formatDate } from '@/lib/date'
+import { AccountTypeBadge, AccountTypeIcon, OwnerTagBadge } from '@/features/accounts/account-display'
 
 export const Route = createFileRoute('/accounts/$id')({
   component: AccountStatementPage,
@@ -44,10 +45,14 @@ function AccountStatementPage() {
             </Link>
           </Button>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{account?.name || 'Account Statement'}</h1>
-            <p className="text-sm text-muted-foreground">
-              {account?.type} {account?.ownerTag ? `• ${account.ownerTag}` : ''}
-            </p>
+            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+              <AccountTypeIcon type={account?.type} className="size-5 text-muted-foreground" />
+              {account?.name || 'Account Statement'}
+            </h1>
+            <div className="mt-1 flex items-center gap-2">
+              <AccountTypeBadge type={account?.type} />
+              {account?.ownerTag ? <OwnerTagBadge tag={account.ownerTag} /> : null}
+            </div>
           </div>
         </div>
         <div className="text-right">

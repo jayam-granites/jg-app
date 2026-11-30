@@ -20,6 +20,7 @@ import { accountsRoutes } from '#/modules/accounts/accounts.routes'
 import { dashboardRoutes } from '#/modules/dashboard/dashboard.routes'
 import { reportsRoutes } from '#/modules/reports/reports.routes'
 import { auth } from '#/lib/auth'
+import { backupOAuthRoutes } from '#/modules/backups/backup-oauth.routes'
 import { settingsRoutes } from '#/modules/settings/settings.routes'
 import { upiProfilesRoutes } from '#/modules/upi-profiles/upi-profiles.routes'
 import { resourcesRoutes } from '#/modules/resources/resources.routes'
@@ -112,6 +113,8 @@ const api = new Hono<AuthEnvironment>()
   .route('/accounts', accountsRoutes)
   .route('/dashboard', dashboardRoutes)
   .route('/reports', reportsRoutes)
+  // Public OAuth callback; protected by an encrypted state cookie, not a session.
+  .route('/oauth/drive', backupOAuthRoutes)
   .route('/settings', settingsRoutes)
   .route('/upi-profiles', upiProfilesRoutes)
   .route('/resources', resourcesRoutes)

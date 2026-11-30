@@ -13,6 +13,7 @@ import {
   type VisibilityState,
   type ExpandedState,
   type RowSelectionState,
+  type PaginationState,
   type Row,
 } from '@tanstack/react-table'
 import { ChevronDown, Inbox, AlertCircle } from 'lucide-react'
@@ -92,6 +93,10 @@ export function DataTable<TData>({
   )
   const [expanded, setExpanded] = useState<ExpandedState>({})
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
+  const [pagination, setPagination] = useState<PaginationState>(() => ({
+    pageIndex: 0,
+    pageSize: defaultPageSize,
+  }))
 
   const normalizedSearchKey = normalizeSearchKey(searchKey)
 
@@ -166,9 +171,10 @@ export function DataTable<TData>({
       columnVisibility,
       expanded,
       rowSelection,
-      pagination: { pageIndex: 0, pageSize: defaultPageSize },
+      pagination,
     },
     onSortingChange: setSorting,
+    onPaginationChange: setPagination,
     onColumnFiltersChange: handleColumnFiltersChange,
     onColumnVisibilityChange: setColumnVisibility,
     onExpandedChange: setExpanded,

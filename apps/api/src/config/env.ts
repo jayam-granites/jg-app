@@ -1,4 +1,4 @@
-import { object, string, pipe, minLength, optional, parse } from 'valibot'
+import { object, string, pipe, minLength, optional, parse, regex } from 'valibot'
 import { normalizeDatabaseUrl } from './database-url'
 
 const envSchema = object({
@@ -13,7 +13,26 @@ const envSchema = object({
   WHATSAPP_API_URL: optional(string()),
   WHATSAPP_API_KEY: optional(string()),
   WHATSAPP_SESSION_ID: optional(string()),
+  BACKUP_ENCRYPTION_KEY: optional(pipe(string(), regex(/^[a-fA-F0-9]{64}$/, 'BACKUP_ENCRYPTION_KEY must be 64 hex characters (32 bytes)'))),
+  BACKUP_OAUTH_REDIRECT_URI: optional(string()),
+  BACKUP_ENV_LABEL: optional(string(), 'prod'),
+  BACKUP_TIMEZONE: optional(pipe(string(), minLength(1)), 'Asia/Kolkata'),
+  BACKUP_TEMP_DIR: optional(pipe(string(), minLength(1)), '/tmp/db-backups'),
 })
+
+function validateTimeZone(value: string, variable: string): string {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value })
+    return value
+  } catch {
+    throw new Error(`${variable} must be a valid IANA time zone (for example, Asia/Kolkata)`)
+  }
+}
+
+function normalizeEnvLabel(value: string): string {
+  const cleaned = value.trim().replace(/[^A-Za-z0-9_-]/g, '_')
+  return cleaned || 'prod'
+}
 
 function validateEnv() {
   const result = parse(envSchema, process.env, { abortEarly: true })
@@ -46,6 +65,11 @@ function validateEnv() {
     betterAuthUrl: result.BETTER_AUTH_URL ?? `http://localhost:${port}`,
     webOrigin: result.WEB_ORIGIN,
     expenseScheduleTimeZone: result.EXPENSE_SCHEDULE_TIME_ZONE,
+    backupEncryptionKey: result.BACKUP_ENCRYPTION_KEY?.trim(),
+    backupOAuthRedirectUri: result.BACKUP_OAUTH_REDIRECT_URI?.trim() || undefined,
+    backupEnvLabel: normalizeEnvLabel(result.BACKUP_ENV_LABEL),
+    backupTimeZone: validateTimeZone(result.BACKUP_TIMEZONE, 'BACKUP_TIMEZONE'),
+    backupTempDir: result.BACKUP_TEMP_DIR.trim(),
     whatsappApiUrl: whatsappApiUrl?.replace(/\/+$/, ''),
     whatsappApiKey,
     whatsappSessionId,

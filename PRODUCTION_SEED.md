@@ -1,0 +1,108 @@
+# Production seed data
+
+All master/production data is now committed and replayable on a fresh database.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `apps/api/prisma/seed-data.json` | The complete snapshot of current data (natural keys, no database ids or timestamps). |
+| `apps/api/prisma/seed-production.ts` | Replays the snapshot with idempotent upserts. |
+| `apps/api/prisma/seed.ts` | Entry point used by `prisma migrate reset` / `prisma db seed`. Also provisions admin credentials from env vars. |
+| `apps/api/prisma/export-seed-data.ts` | Refreshes `seed-data.json` from a known-good database. |
+
+## What is seeded
+
+| Data | Rows in current snapshot |
+|---|---:|
+| Categories (including parent/child hierarchy) | 12 |
+| Units | 25 |
+| Attributes + owning category | 22 |
+| Attribute values | 51 |
+| Category → attribute links (`isRequired`) | 22 |
+| Products | 55 |
+| Product variants (SKU, prices, GST, units) | 90 |
+| Variant → attribute value links | 133 |
+| Users (email, name, role) | 2 |
+| Financial accounts + initial balance transaction | 5 + 1 |
+| Lookup options | 29 |
+| App settings (`invoice.gstPercent`) | 1 |
+| Company/organization profile (address, GSTIN, bank, UPI) | 1 |
+| Invoice number sequences | 2 |
+| System configurations / UPI profiles | 0 |
+
+Category → attribute mapping captured in the snapshot:
+
+| Category | Attributes |
+|---|---|
+| Granites | TYPE |
+| Granite Tiles | SIZE, THICNESS |
+| Sanitaryware | BRAND |
+| Door Bit | FEET |
+| Beading | BEEDING_TYPE, BEEDING_FEET |
+| Photo | PHOTO_TYPE, PHOTO_SIZE |
+| Sink | SINK_TYPE, SINK_SIZE |
+| Jali | JALI_SIZE, JALI_TYPE, JALI_DESIGN |
+| Side Cutting | SIDE_CUTTING_COLOR |
+| Kota Stone | KOTA_TYPE, KOTA_SIZE |
+| Home Accessories | ACCESSORIES_TYPE, ACCESSORIES_SIZE, ACCESSORIES_COLOR |
+| Spacer | GAP, GAP_COLOR |
+
+`TYPE` values: Polished, Leather, Flamed.
+
+## Running on a fresh production database
+
+1. Apply migrations:
+   ```sh
+   bun run --cwd apps/api prisma migrate deploy
+   ```
+2. Set admin credentials (passwords are **never** stored in the seed data):
+   ```sh
+   export SEED_SUPER_ADMIN_EMAIL=mohan@jgapp.com
+   export SEED_SUPER_ADMIN_PASSWORD='<password>'
+   export SEED_SUPER_ADMIN_NAME='Mohanraj'
+   export SEED_ADMIN_EMAIL=vijay@jgapp.com
+   export SEED_ADMIN_PASSWORD='<password>'
+   export SEED_ADMIN_NAME='Vijay'
+   ```
+3. Seed:
+   ```sh
+   bun run --cwd apps/api prisma:seed
+   ```
+
+Docker equivalent:
+```sh
+docker compose run --rm -e SEED_SUPER_ADMIN_EMAIL=... -e SEED_SUPER_ADMIN_PASSWORD=... api \
+  bun run --cwd apps/api prisma:seed
+```
+
+To replay only the snapshot (no admin credential seeding):
+```sh
+bun run --cwd apps/api prisma:seed:production
+```
+
+## Re-running the seeder
+
+The seeder is idempotent: rows are matched by natural keys (category name, attribute code, SKU, unit code, account name, etc.) and upserted, so running it twice does not duplicate data. Two deliberate safety choices:
+
+- Existing `accounts.currentBalance` values are **not** overwritten, so live money balances are preserved.
+- Existing `isActive` flags are preserved for units; other master rows are updated to match the snapshot.
+
+If you want to intentionally reset balances or flags, do it explicitly through the app or a dedicated migration.
+
+## Refreshing the snapshot
+
+After making catalog/master changes in a known-good database:
+
+```sh
+bun run --cwd apps/api prisma:seed:export
+git diff -- apps/api/prisma/seed-data.json
+```
+
+Review the diff before committing. The exporter strips ids/timestamps and resolves foreign keys to natural keys, so the generated file is portable across databases.
+
+## Notes
+
+- Product prices, SKUs and variant attributes come from the snapshot, not from `prodcuct list.csv` or `seed-products.ts`. Those files remain as standalone utilities.
+- The standalone `prisma:seed:units` and `prisma:seed:products` scripts are unchanged and can still be used independently.
+- Cloudflare Workers cannot run the seeder; run it from Docker/local against the same Postgres instance before deploying the Workers.

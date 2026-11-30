@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Debian-slim base keeps Prisma's glibc engine and pg_dump (daily backups) available.
+# Debian-slim base keeps Prisma's glibc engine available; postgresql-client is
+# handy for psql debugging (backups themselves use pg through the API).
 FROM oven/bun:1.3.14-slim AS base
 WORKDIR /app
 RUN apt-get update \

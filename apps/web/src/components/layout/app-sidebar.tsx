@@ -48,31 +48,12 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
-    label: 'CRM & Follow-ups',
-    items: [
-      { label: 'Tasks & Follow-ups', to: '/tasks', icon: CalendarClock, permission: 'enquiries:read' },
-      { label: 'CRM Directory', to: '/crm', icon: ContactRound, permission: 'enquiries:read' },
-      { label: 'Enquiries', to: '/enquiries', icon: ClipboardList, permission: 'enquiries:read' },
-      { label: 'Trade Contacts', to: '/resources', icon: Users, permission: 'enquiries:read' },
-    ],
-  },
-  {
     label: 'Sales',
     items: [
       { label: 'Measurements', to: '/measurements', icon: Ruler, permission: 'billing:read' },
       { label: 'Invoices', to: '/invoices', icon: Receipt, permission: 'billing:read' },
       { label: 'Customers', to: '/customers', icon: Users, permission: 'billing:read' },
       { label: 'UPI QR Codes', to: '/qr-codes', icon: QrCode, permission: 'billing:read' },
-    ],
-  },
-  {
-    label: 'Reports',
-    items: [
-      { label: 'Sales Summary', to: '/reports/sales', icon: BarChart3, permission: 'reports:read' },
-      { label: 'Daily Margin & Profit %', to: '/reports/daily-margin', icon: TrendingUp, permission: 'reports:read' },
-      { label: 'Top 10 High-Margin Sales', to: '/reports/top-margin', icon: Trophy, permission: 'reports:read' },
-      { label: 'Top 10 High-Frequency Sales', to: '/reports/top-frequency', icon: Flame, permission: 'reports:read' },
-      { label: 'Sales & Profit Overview', to: '/reports/overview', icon: LayoutDashboard, permission: 'reports:read' },
     ],
   },
   {
@@ -87,6 +68,14 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
+    label: 'Finance',
+    items: [
+      { label: 'Expenses', to: '/expenses', icon: Wallet, permission: 'cost_control:read' },
+      { label: 'Schedules', to: '/expense-schedules', icon: CalendarClock, permission: 'cost_control:read' },
+      { label: 'Accounts', to: '/accounts', icon: CreditCard, permission: 'cost_control:read' },
+    ],
+  },
+  {
     label: 'Purchase',
     items: [
       { label: 'Purchase Orders', to: '/purchase/orders', icon: ClipboardList, permission: 'cost_control:read' },
@@ -97,18 +86,29 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
-    label: 'Finance',
+    label: 'Reports',
     items: [
-      { label: 'Expenses', to: '/expenses', icon: Wallet, permission: 'cost_control:read' },
-      { label: 'Schedules', to: '/expense-schedules', icon: CalendarClock, permission: 'cost_control:read' },
-      { label: 'Accounts', to: '/accounts', icon: CreditCard, permission: 'cost_control:read' },
+      { label: 'Sales Summary', to: '/reports/sales', icon: BarChart3, permission: 'reports:read' },
+      { label: 'Daily Margin & Profit %', to: '/reports/daily-margin', icon: TrendingUp, permission: 'reports:read' },
+      { label: 'Top 10 High-Margin Sales', to: '/reports/top-margin', icon: Trophy, permission: 'reports:read' },
+      { label: 'Top 10 High-Frequency Sales', to: '/reports/top-frequency', icon: Flame, permission: 'reports:read' },
+      { label: 'Sales & Profit Overview', to: '/reports/overview', icon: LayoutDashboard, permission: 'reports:read' },
+    ],
+  },
+  {
+    label: 'CRM & Follow-ups',
+    items: [
+      { label: 'Tasks & Follow-ups', to: '/tasks', icon: CalendarClock, permission: 'enquiries:read' },
+      { label: 'CRM Directory', to: '/crm', icon: ContactRound, permission: 'enquiries:read' },
+      { label: 'Enquiries', to: '/enquiries', icon: ClipboardList, permission: 'enquiries:read' },
+      { label: 'Trade Contacts', to: '/resources', icon: Users, permission: 'enquiries:read' },
     ],
   },
   {
     label: 'Settings',
     items: [
       { label: 'Users', to: '/users', icon: Users, permission: 'users:manage' },
-      { label: 'Profile Settings', to: '/settings', icon: Settings, permission: 'system:manage' },
+      { label: 'App Settings', to: '/settings', icon: Settings, permission: 'system:manage' },
     ],
   },
 ]

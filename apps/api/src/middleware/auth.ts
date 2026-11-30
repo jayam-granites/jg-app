@@ -5,7 +5,12 @@ import { prisma } from '#/lib/prisma'
 import type { AuthEnvironment } from './authorization'
 
 export const authMiddleware = createMiddleware<AuthEnvironment>(async (c, next) => {
-  if (c.req.path === '/api/health' || c.req.path.startsWith('/api/auth/')) {
+  // The Google OAuth callback is a browser redirect guarded by a signed state cookie.
+  if (
+    c.req.path === '/api/health' ||
+    c.req.path === '/api/oauth/drive/callback' ||
+    c.req.path.startsWith('/api/auth/')
+  ) {
     return next()
   }
 

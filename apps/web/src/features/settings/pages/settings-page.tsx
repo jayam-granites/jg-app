@@ -2,20 +2,32 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Building2,
   Contact,
+  DatabaseBackup,
   FileCheck2,
   Hash,
   Landmark,
   MessageCircle,
   Pencil,
+  RotateCcw,
   Save,
   Settings2,
   Trash2,
   Upload,
   X,
 } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -26,15 +38,25 @@ import { Textarea } from '@/components/ui/textarea'
 import { PageLayout } from '@/shared/components/page-layout'
 import { EMPTY_WHATSAPP_SETTINGS, isWhatsAppConfigured, nextInvoiceNumber } from '@jg-app/shared'
 import {
+  useBackupHistory,
+  useBackupSettings,
   useCompanyProfile,
+  useConnectBackupDrive,
   useDeleteSystemConfiguration,
+  useDisconnectBackupDrive,
   useInvoiceNumberingSettings,
+  useRestoreBackup,
+  useRunBackup,
+  useSaveBackupSettings,
   useSaveSystemConfiguration,
   useSystemConfigurations,
+  useTestBackupConnection,
   useUpdateCompanyProfile,
   useUpdateInvoiceNumbering,
   useUpdateWhatsAppSettings,
   useWhatsAppSettings,
+  type BackupHistoryEntry,
+  type BackupSettingsUpdate,
   type CompanyProfileUpdate,
   type ConfigurationInput,
   type ConfigurationType,
@@ -43,7 +65,7 @@ import {
   type WhatsAppSettings,
 } from '../hooks/use-settings'
 
-type SettingsSection = 'company' | 'contact' | 'tax' | 'bank' | 'whatsapp' | 'invoiceNumbering' | 'system'
+type SettingsSection = 'company' | 'contact' | 'tax' | 'bank' | 'whatsapp' | 'invoiceNumbering' | 'backup' | 'system'
 type ProfileDraft = CompanyProfileUpdate
 type ConfigurationDraft = Omit<ConfigurationInput, 'options' | 'category' | 'description'> & {
   optionsText: string
@@ -57,8 +79,41 @@ const sections: { id: SettingsSection; label: string; icon: typeof Building2 }[]
   { id: 'bank', label: 'UPI & Bank Details', icon: Landmark },
   { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
   { id: 'invoiceNumbering', label: 'Invoice Numbering', icon: Hash },
+  { id: 'backup', label: 'Backup & Restore', icon: DatabaseBackup },
   { id: 'system', label: 'System Configurations', icon: Settings2 },
 ]
+
+type BackupDraft = {
+  isEnabled: boolean
+  folderId: string
+  clientId: string
+  clientSecret: string
+  scheduleCron: string
+  retentionDays: number
+}
+
+const emptyBackupDraft: BackupDraft = {
+  isEnabled: false,
+  folderId: '',
+  clientId: '',
+  clientSecret: '',
+  scheduleCron: '0 2 * * *',
+  retentionDays: 30,
+}
+
+const cronPresets = [
+  { value: '0 2 * * *', label: 'Every day at 02:00' },
+  { value: '0 0 * * *', label: 'Every day at 00:00' },
+  { value: '30 3 * * *', label: 'Every day at 03:30' },
+  { value: 'custom', label: 'Custom cron' },
+]
+
+function formatBackupBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)))
+  return `${(bytes / 1024 ** index).toFixed(index === 0 ? 0 : 1)} ${units[index]}`
+}
 
 const emptyConfiguration: ConfigurationDraft = {
   configKey: '',
@@ -204,17 +259,36 @@ export function SettingsPage() {
   const [whatsappError, setWhatsappError] = useState('')
   const [whatsappMessage, setWhatsappMessage] = useState('')
   const [showWhatsappApiKey, setShowWhatsappApiKey] = useState(false)
+  const [backupDraft, setBackupDraft] = useState<BackupDraft>(emptyBackupDraft)
+  const [backupError, setBackupError] = useState('')
+  const [backupMessage, setBackupMessage] = useState('')
+  const [showClientSecret, setShowClientSecret] = useState(false)
+  const [restoreTarget, setRestoreTarget] = useState<BackupHistoryEntry | null>(null)
+  const [restoreConfirmText, setRestoreConfirmText] = useState('')
   const profileQuery = useCompanyProfile()
   const configurationQuery = useSystemConfigurations()
   const numberingQuery = useInvoiceNumberingSettings()
   const whatsappQuery = useWhatsAppSettings()
+  const backupQuery = useBackupSettings()
+  const backupHistoryQuery = useBackupHistory()
   const updateProfile = useUpdateCompanyProfile()
   const saveConfiguration = useSaveSystemConfiguration()
   const deleteConfiguration = useDeleteSystemConfiguration()
   const updateNumbering = useUpdateInvoiceNumbering()
   const updateWhatsapp = useUpdateWhatsAppSettings()
+  const saveBackup = useSaveBackupSettings()
+  const connectBackup = useConnectBackupDrive()
+  const disconnectBackup = useDisconnectBackupDrive()
+  const testBackup = useTestBackupConnection()
+  const runBackup = useRunBackup()
+  const restoreBackup = useRestoreBackup()
   const profile = profileQuery.data?.data
   const configurations = configurationQuery.data?.data ?? []
+  const savedBackup = backupQuery.data?.data
+  const backupHistory = backupHistoryQuery.data?.data ?? []
+  const backupCronPreset = cronPresets.some((preset) => preset.value === backupDraft.scheduleCron)
+    ? backupDraft.scheduleCron
+    : 'custom'
   const savedWhatsapp = whatsappQuery.data?.data
   const whatsappConfigured = savedWhatsapp ? isWhatsAppConfigured(savedWhatsapp) : false
   const setWhatsappField = (field: keyof WhatsAppSettings, value: string) => {
@@ -258,6 +332,35 @@ export function SettingsPage() {
     setWhatsappDraft(settings)
   }, [whatsappQuery.data])
 
+  useEffect(() => {
+    const settings = backupQuery.data?.data
+    if (!settings) return
+    setBackupDraft((current) => ({
+      isEnabled: settings.isEnabled,
+      folderId: current.folderId || settings.folderId,
+      clientId: current.clientId,
+      clientSecret: current.clientSecret,
+      scheduleCron: settings.scheduleCron,
+      retentionDays: settings.retentionDays,
+    }))
+  }, [backupQuery.data])
+
+  useEffect(() => {
+    const parameters = new URLSearchParams(window.location.search)
+    const requested = parameters.get('section')
+    if (requested && sections.some((item) => item.id === requested)) {
+      setSection(requested as SettingsSection)
+    }
+    const driveResult = parameters.get('drive')
+    if (driveResult === 'connected') {
+      setBackupMessage('Google Drive connected. Save Settings to enable automated backups.')
+      setBackupError('')
+    } else if (driveResult === 'error') {
+      setBackupError(parameters.get('reason') ?? 'Could not connect Google Drive.')
+      setBackupMessage('')
+    }
+  }, [])
+
   const setProfileField = (field: keyof CompanyProfileUpdate, value: string) => {
     setProfileDraft((current) => ({ ...current, [field]: value }))
     setProfileError('')
@@ -298,6 +401,99 @@ export function SettingsPage() {
     updateWhatsapp.mutate(whatsappDraft, {
       onSuccess: () => setWhatsappMessage('WhatsApp settings saved.'),
       onError: (error) => setWhatsappError(error.message),
+    })
+  }
+
+  const setBackupField = <K extends keyof BackupDraft>(field: K, value: BackupDraft[K]) => {
+    setBackupDraft((current) => ({ ...current, [field]: value }))
+    setBackupError('')
+    setBackupMessage('')
+  }
+
+  const handleBackupSave = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setBackupError('')
+    setBackupMessage('')
+    const payload: BackupSettingsUpdate = {
+      isEnabled: backupDraft.isEnabled,
+      folderId: backupDraft.folderId.trim(),
+      scheduleCron: backupDraft.scheduleCron,
+      retentionDays: Number(backupDraft.retentionDays),
+      ...(backupDraft.clientId.trim() ? { clientId: backupDraft.clientId.trim() } : {}),
+      ...(backupDraft.clientSecret.trim() ? { clientSecret: backupDraft.clientSecret.trim() } : {}),
+    }
+    saveBackup.mutate(payload, {
+      onSuccess: () => {
+        setBackupDraft((current) => ({ ...current, clientId: '', clientSecret: '' }))
+        setBackupMessage('Backup settings saved. The daily schedule has been updated.')
+      },
+      onError: (error) => setBackupError(error.message),
+    })
+  }
+
+  const handleConnectBackup = () => {
+    setBackupError('')
+    setBackupMessage('')
+    connectBackup.mutate({
+      clientId: backupDraft.clientId.trim(),
+      ...(backupDraft.clientSecret.trim() ? { clientSecret: backupDraft.clientSecret.trim() } : {}),
+      folderId: backupDraft.folderId.trim(),
+    }, {
+      onSuccess: (result) => window.location.assign(result.data.url),
+      onError: (error) => setBackupError(error.message),
+    })
+  }
+
+  const handleDisconnectBackup = () => {
+    setBackupError('')
+    setBackupMessage('')
+    disconnectBackup.mutate(undefined, {
+      onSuccess: () => {
+        setBackupDraft((current) => ({ ...current, isEnabled: false }))
+        setBackupMessage('Google Drive disconnected.')
+      },
+      onError: (error) => setBackupError(error.message),
+    })
+  }
+
+  const handleTestBackup = () => {
+    setBackupError('')
+    setBackupMessage('')
+    testBackup.mutate(undefined, {
+      onSuccess: (result) => setBackupMessage(`Connected to Drive folder “${result.data.folderName}”.`),
+      onError: (error) => setBackupError(error.message),
+    })
+  }
+
+  const handleRunBackup = () => {
+    setBackupError('')
+    setBackupMessage('')
+    runBackup.mutate(undefined, {
+      onSuccess: (result) => setBackupMessage(`Backup created: ${result.data.fileName}.`),
+      onError: (error) => setBackupError(error.message),
+    })
+  }
+
+  const closeRestoreDialog = () => {
+    setRestoreTarget(null)
+    setRestoreConfirmText('')
+    setBackupError('')
+  }
+
+  const handleRestore = () => {
+    if (!restoreTarget) return
+    if (restoreConfirmText !== 'RESTORE') {
+      setBackupError('Type RESTORE exactly to confirm the restore.')
+      return
+    }
+    setBackupError('')
+    setBackupMessage('')
+    restoreBackup.mutate({ id: restoreTarget.id, confirmText: 'RESTORE' }, {
+      onSuccess: (result) => {
+        setBackupMessage(`Database restored. Safety snapshot: ${result.data.safetySnapshot.fileName}.`)
+        closeRestoreDialog()
+      },
+      onError: (error) => setBackupError(error.message),
     })
   }
 
@@ -372,7 +568,7 @@ export function SettingsPage() {
   )
 
   const renderContent = () => {
-    const usesProfile = section !== 'system' && section !== 'invoiceNumbering' && section !== 'whatsapp'
+    const usesProfile = section !== 'system' && section !== 'invoiceNumbering' && section !== 'whatsapp' && section !== 'backup'
     if (usesProfile && profileQuery.isLoading) {
       return (
         <div className="flex flex-col gap-4">
@@ -660,6 +856,329 @@ export function SettingsPage() {
             </div>
           </form>
         )
+      case 'backup':
+        if (backupQuery.isLoading || backupHistoryQuery.isLoading) {
+          return (
+            <div className="flex flex-col gap-4">
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-40 w-full" />
+            </div>
+          )
+        }
+        if (backupQuery.error || backupHistoryQuery.error) {
+          return (
+            <p role="alert" className="text-sm text-destructive">
+              {backupQuery.error?.message ?? backupHistoryQuery.error?.message}
+            </p>
+          )
+        }
+        return (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+              <div>
+                <h3 className="font-semibold">Google Drive backups</h3>
+                <p className="text-sm text-muted-foreground">
+                  {savedBackup?.isConnected
+                    ? `Connected as ${savedBackup.connectedEmail ?? 'your Google account'} · folder ${savedBackup.folderId || 'not set'}`
+                    : savedBackup?.hasClientConfig
+                      ? 'OAuth client saved. Click Connect Google Drive to authorize your account.'
+                      : 'Add your Google OAuth Client ID/secret and a Drive folder ID to get started.'}
+                  {savedBackup?.lastBackupAt ? ` Last backup ${new Date(savedBackup.lastBackupAt).toLocaleString()}.` : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant={savedBackup?.isConnected ? 'success' : 'secondary'}>
+                  {savedBackup?.isConnected ? 'Drive connected' : 'Drive not connected'}
+                </Badge>
+                <Badge variant={savedBackup?.isEnabled ? 'success' : 'secondary'}>
+                  {savedBackup?.isEnabled ? 'Automated backups enabled' : 'Automated backups disabled'}
+                </Badge>
+              </div>
+            </div>
+
+            <form className="flex flex-col gap-5 rounded-lg border p-4" onSubmit={handleBackupSave}>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="backup-enabled"
+                  checked={backupDraft.isEnabled}
+                  onCheckedChange={(checked) => setBackupField('isEnabled', checked === true)}
+                />
+                <Label htmlFor="backup-enabled">Enable automated daily backup</Label>
+              </div>
+              <div className="grid gap-5 md:grid-cols-2">
+                <Field
+                  label="Google Drive folder ID"
+                  htmlFor="backup-folder-id"
+                  description="Paste a folder ID or a shared Drive folder URL."
+                >
+                  <Input
+                    id="backup-folder-id"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="1AbC… or https://drive.google.com/drive/folders/…"
+                    value={backupDraft.folderId}
+                    onChange={(event) => setBackupField('folderId', event.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="Connected Google account"
+                  description="The account you authorize with the Connect button below; no service account needed."
+                >
+                  <p className="flex h-9 items-center rounded-md border bg-muted/30 px-3 font-mono text-xs text-muted-foreground">
+                    {savedBackup?.connectedEmail ?? 'Connect Google Drive to see the account'}
+                  </p>
+                </Field>
+                <Field label="Schedule" htmlFor="backup-cron" description="Runs in BACKUP_TIMEZONE on the API server.">
+                  <Select
+                    value={backupCronPreset}
+                    onValueChange={(value) => {
+                      if (value !== 'custom') setBackupField('scheduleCron', value)
+                    }}
+                  >
+                    <SelectTrigger id="backup-cron"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {cronPresets.map((preset) => (
+                          <SelectItem key={preset.value} value={preset.value}>{preset.label}</SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                {backupCronPreset === 'custom' && (
+                  <Field label="Custom cron expression" htmlFor="backup-cron-custom">
+                    <Input
+                      id="backup-cron-custom"
+                      className="font-mono"
+                      placeholder="0 2 * * *"
+                      value={backupDraft.scheduleCron}
+                      onChange={(event) => setBackupField('scheduleCron', event.target.value)}
+                    />
+                  </Field>
+                )}
+                <Field label="Retention days" htmlFor="backup-retention" description="Expired uploads are removed from Drive and history.">
+                  <Input
+                    id="backup-retention"
+                    type="number"
+                    min={1}
+                    max={3650}
+                    step={1}
+                    value={backupDraft.retentionDays}
+                    onChange={(event) => setBackupField('retentionDays', Number(event.target.value))}
+                  />
+                </Field>
+                <Field
+                  label="OAuth Client ID"
+                  htmlFor="backup-client-id"
+                  description="From your Google Cloud project's OAuth 2.0 Client ID. A Desktop app client works and needs no secret."
+                >
+                  <Input
+                    id="backup-client-id"
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="1234567890-abcdefg.apps.googleusercontent.com"
+                    value={backupDraft.clientId}
+                    onChange={(event) => setBackupField('clientId', event.target.value)}
+                  />
+                </Field>
+                <Field
+                  label="OAuth Client secret"
+                  htmlFor="backup-client-secret"
+                  description="Required for Web application clients (find it under Credentials → your client). Desktop app clients use PKCE and leave this blank."
+                >
+                  <div className="flex gap-2">
+                    <Input
+                      id="backup-client-secret"
+                      type={showClientSecret ? 'text' : 'password'}
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder={savedBackup?.hasClientConfig ? 'Saved — leave blank to keep' : 'Not needed for Desktop app clients'}
+                      value={backupDraft.clientSecret}
+                      onChange={(event) => setBackupField('clientSecret', event.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-controls="backup-client-secret"
+                      aria-label={showClientSecret ? 'Hide client secret' : 'Show client secret'}
+                      onClick={() => setShowClientSecret((current) => !current)}
+                    >
+                      {showClientSecret ? 'Hide' : 'Show'}
+                    </Button>
+                  </div>
+                </Field>
+                <div className="md:col-span-2 rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
+                  <p>
+                    Sign in with your normal Google account ({' '}
+                    <span className="font-medium text-foreground">jayamgranitestn39@gmail.com</span>{' '}
+                    ) and approve full Drive access. PKCE is used automatically; a Web application
+                    client still needs its Client secret, while a Desktop app client does not. Add
+                    that account as a{' '}
+                    <strong>Test user</strong> on the OAuth consent screen, and register{' '}
+                    <code className="break-all">http://localhost:3001/api/oauth/drive/callback</code>{' '}
+                    as an authorized redirect URI. For a Desktop app client, register{' '}
+                    <code>http://localhost:3001</code> and set{' '}
+                    <code>BACKUP_OAUTH_REDIRECT_URI=http://localhost:3001</code>.
+                  </p>
+                </div>
+              </div>
+              {backupError && <p role="alert" className="text-sm text-destructive">{backupError}</p>}
+              {backupMessage && <p role="status" className="text-sm text-muted-foreground">{backupMessage}</p>}
+              {savedBackup?.lastBackupStatus === 'FAILED' && savedBackup.lastBackupError && (
+                <Alert variant="destructive">
+                  <AlertTitle>Last backup failed</AlertTitle>
+                  <AlertDescription>{savedBackup.lastBackupError}</AlertDescription>
+                </Alert>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={saveBackup.isPending}>
+                  <Save data-icon="inline-start" />
+                  {saveBackup.isPending ? 'Saving…' : 'Save Settings'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={connectBackup.isPending || !backupDraft.clientId.trim() || !backupDraft.folderId.trim()}
+                  onClick={handleConnectBackup}
+                >
+                  {connectBackup.isPending ? 'Opening Google…' : savedBackup?.isConnected ? 'Reconnect Google Drive' : 'Connect Google Drive'}
+                </Button>
+                {savedBackup?.isConnected && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={disconnectBackup.isPending}
+                    onClick={handleDisconnectBackup}
+                  >
+                    Disconnect
+                  </Button>
+                )}
+                <Button type="button" variant="outline" disabled={testBackup.isPending || !savedBackup?.isConnected} onClick={handleTestBackup}>
+                  Test Connection
+                </Button>
+              </div>
+            </form>
+
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle>Backup history</CardTitle>
+                  <CardDescription>Uploads stored in Google Drive and available restore points.</CardDescription>
+                </div>
+                <Button type="button" size="sm" disabled={runBackup.isPending || !savedBackup?.isConnected} onClick={handleRunBackup}>
+                  {runBackup.isPending ? 'Creating backup…' : 'Backup Now'}
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {backupHistory.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No backups have been created yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>File</TableHead>
+                          <TableHead>Trigger</TableHead>
+                          <TableHead>Size</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Created</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {backupHistory.map((entry) => (
+                          <TableRow key={entry.id}>
+                            <TableCell className="max-w-64 truncate font-mono text-xs">{entry.fileName}</TableCell>
+                            <TableCell>{entry.triggerType.replace('_', ' ')}</TableCell>
+                            <TableCell>{formatBackupBytes(entry.fileSize)}</TableCell>
+                            <TableCell>
+                              <Badge variant={entry.status === 'SUCCESS' ? 'success' : entry.status === 'FAILED' ? 'destructive' : 'secondary'}>
+                                {entry.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                              {new Date(entry.createdAt).toLocaleString()}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex justify-end">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={entry.status !== 'SUCCESS' || !savedBackup?.isConnected}
+                                  onClick={() => {
+                                    setRestoreTarget(entry)
+                                    setRestoreConfirmText('')
+                                    setBackupError('')
+                                    setBackupMessage('')
+                                  }}
+                                >
+                                  <RotateCcw data-icon="inline-start" />
+                                  Restore
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Dialog open={Boolean(restoreTarget)} onOpenChange={(open) => { if (!open) closeRestoreDialog() }}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Restore database backup</DialogTitle>
+                  <DialogDescription>
+                    This replaces the current database with the selected backup. It cannot be undone
+                    except by using the automatic pre-restore snapshot.
+                  </DialogDescription>
+                </DialogHeader>
+                <Alert variant="destructive">
+                  <AlertTitle>Database will be briefly unavailable</AlertTitle>
+                  <AlertDescription>
+                    A safety snapshot is created and uploaded first. Then workers are paused, other
+                    database connections are terminated, and the dump is restored in one transaction.
+                  </AlertDescription>
+                </Alert>
+                {restoreTarget && (
+                  <p className="text-sm">
+                    Restoring <span className="break-all font-mono text-xs">{restoreTarget.fileName}</span>
+                  </p>
+                )}
+                <Field label="Type RESTORE to confirm" htmlFor="restore-confirm">
+                  <Input
+                    id="restore-confirm"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="RESTORE"
+                    value={restoreConfirmText}
+                    onChange={(event) => setRestoreConfirmText(event.target.value)}
+                  />
+                </Field>
+                {backupError && <p role="alert" className="text-sm text-destructive">{backupError}</p>}
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={closeRestoreDialog}>Cancel</Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={restoreConfirmText !== 'RESTORE' || restoreBackup.isPending}
+                    onClick={handleRestore}
+                  >
+                    {restoreBackup.isPending ? 'Restoring…' : 'Restore now'}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+        )
       case 'system':
         return (
           <div className="flex flex-col gap-6">
@@ -846,7 +1365,7 @@ export function SettingsPage() {
   const activeSection = sections.find((item) => item.id === section)!
 
   return (
-    <PageLayout title="Profile settings" description="Manage company details and global application settings.">
+    <PageLayout title="App Settings" description="Manage company details and global application settings.">
       <Tabs
         value={section}
         onValueChange={(value) => setSection(value as SettingsSection)}

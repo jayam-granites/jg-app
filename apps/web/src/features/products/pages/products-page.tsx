@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import type { ProductVariantAttribute } from '@jg-app/shared'
 import { Pencil, Plus, Trash2, Upload } from 'lucide-react'
-import type { ColumnDef, Row } from '@tanstack/react-table'
+import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableFilterableColumn } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
@@ -11,23 +12,28 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/providers/auth'
 import { ProductImportDialog } from '../components/product-import-dialog'
 import { useProducts, useDeleteProduct } from '../hooks/use-products'
+import { formatVariantDisplayName, type DisplayAttribute } from '../product-display'
 
-type VariantRow = {
-  id: number
-  skuCode: string
-  unit: string
-  secondaryUnit: string
-  attributes: string
-  isActive: boolean
-}
-
-type ProductRow = {
-  id: number
-  name: string
+/** One row per variant; products without variants still get one plain row. */
+type ProductListRow = {
+  id: string
+  productId: number
+  displayName: string
+  baseName: string
   category: string
   isActive: boolean
-  variantCount: number
-  variants: VariantRow[]
+  skuCode: string
+  attributes: string
+}
+
+function toDisplayAttributes(attrs: ProductVariantAttribute[]): DisplayAttribute[] {
+  return (attrs ?? [])
+    .map((a) => ({
+      code: a.attribute?.code,
+      name: a.attribute?.name,
+      value: a.attributeValue?.value ?? '',
+    }))
+    .filter((a) => a.value.trim().length > 0)
 }
 
 function formatAttributes(attrs: any[]): string {
@@ -41,67 +47,6 @@ function formatAttributes(attrs: any[]): string {
     .join(', ')
 }
 
-function VariantSubTable({ row }: { row: Row<ProductRow> }) {
-  const variants = row.original.variants
-  return (
-    <div className="overflow-hidden rounded-lg border bg-background">
-      <table className="w-full min-w-[560px] table-fixed text-xs">
-        <colgroup>
-          <col style={{ width: '18%' }} />
-          <col style={{ width: '9%' }} />
-          <col />
-          <col style={{ width: '12%' }} />
-        </colgroup>
-        <thead className="bg-muted/40">
-          <tr className="text-xs uppercase tracking-wide text-muted-foreground">
-            <th className="px-3 py-2 text-left font-medium">SKU</th>
-            <th className="px-3 py-2 text-left font-medium">Unit</th>
-            <th className="px-3 py-2 text-left font-medium">Attributes</th>
-            <th className="px-3 py-2 text-center font-medium">Status</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {variants.map((v) => (
-            <tr
-              key={v.id}
-              className={cn('transition-colors hover:bg-muted/20', !v.isActive && 'opacity-50')}
-            >
-              <td className="truncate px-3 py-2 font-mono">{v.skuCode}</td>
-              <td className="truncate px-3 py-2">
-                {v.unit}
-                {v.secondaryUnit && (
-                  <span className="text-muted-foreground"> / {v.secondaryUnit}</span>
-                )}
-              </td>
-              <td className="truncate px-3 py-2 text-muted-foreground" title={v.attributes}>
-                {v.attributes || '—'}
-              </td>
-              <td className="px-3 py-2">
-                <span
-                  className={cn(
-                    'inline-flex items-center justify-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium',
-                    v.isActive
-                      ? 'bg-success/12 text-success dark:bg-success/15 dark:text-success'
-                      : 'bg-muted text-muted-foreground',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'size-1.5 rounded-full',
-                      v.isActive ? 'bg-success/12' : 'bg-muted-foreground/40',
-                    )}
-                  />
-                  {v.isActive ? 'Active' : 'Inactive'}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
 export function ProductsPage() {
   const navigate = useNavigate()
   const { hasPermission } = useAuth()
@@ -110,29 +55,57 @@ export function ProductsPage() {
   const { data: productsRes, isLoading } = useProducts()
   const deleteProduct = useDeleteProduct()
 
-  const allProducts: ProductRow[] = useMemo(() => {
-    const raw = (productsRes as any)?.data ?? []
-    return raw
-      .map((p: any) => {
-      const variantRows: VariantRow[] = (p.variants ?? []).map((v: any) => ({
-        id: v.id,
-        skuCode: v.skuCode,
-        unit: v.unit?.code ?? '',
-        secondaryUnit: v.secondaryUnit?.code ?? '',
-        attributes: formatAttributes(v.attributes ?? []),
-        isActive: v.isActive,
-      }))
+  const productCount = useMemo(
+    () => (productsRes as any)?.data?.length ?? 0,
+    [productsRes],
+  )
 
-      return {
-        id: p.id,
-        name: p.name,
-        category: p.category?.name ?? '',
-        isActive: p.isActive,
-        variantCount: variantRows.length,
-        variants: variantRows,
+  // Flatten products into one row per variant so each attribute combination is
+  // immediately visible without expanding an accordion.
+  const allProducts: ProductListRow[] = useMemo(() => {
+    const raw: any[] = (productsRes as any)?.data ?? []
+    const rows: ProductListRow[] = []
+
+    for (const product of raw) {
+      const category = product.category?.name ?? ''
+      const baseName = product.name ?? ''
+      const variants: any[] = product.variants ?? []
+
+      if (variants.length === 0) {
+        rows.push({
+          id: `product-${product.id}`,
+          productId: product.id,
+          displayName: baseName,
+          baseName,
+          category,
+          isActive: Boolean(product.isActive),
+          skuCode: '',
+          attributes: '',
+        })
+        continue
       }
-    })
-      .sort((a: ProductRow, b: ProductRow) => a.category.localeCompare(b.category))
+
+      variants.forEach((variant, index) => {
+        const attributes = toDisplayAttributes(variant.attributes ?? [])
+        rows.push({
+          id: `product-${product.id}-variant-${variant.id ?? index}`,
+          productId: product.id,
+          displayName: formatVariantDisplayName(baseName, attributes),
+          baseName,
+          category,
+          isActive: Boolean(variant.isActive),
+          skuCode: variant.skuCode ?? '',
+          attributes: formatAttributes(variant.attributes ?? []),
+        })
+      })
+    }
+
+    return rows.sort(
+      (a, b) =>
+        a.category.localeCompare(b.category) ||
+        a.baseName.localeCompare(b.baseName) ||
+        a.displayName.localeCompare(b.displayName),
+    )
   }, [productsRes])
 
   const allCategories = useMemo(
@@ -140,12 +113,12 @@ export function ProductsPage() {
     [allProducts],
   )
 
-  const rowActions: DataTableRowAction<ProductRow>[] = useMemo(
+  const rowActions: DataTableRowAction<ProductListRow>[] = useMemo(
     () => [
       {
         label: 'Edit',
         icon: Pencil,
-        onClick: (row) => navigate({ to: `/products/${row.id}/edit` }),
+        onClick: (row) => navigate({ to: `/products/${row.productId}/edit` }),
       },
       {
         label: 'Delete',
@@ -153,7 +126,7 @@ export function ProductsPage() {
         variant: 'destructive',
         onClick: (row) => {
           if (!confirm('Delete this product?')) return
-          deleteProduct.mutate(row.id, {
+          deleteProduct.mutate(row.productId, {
             onError: (error: any) => alert(error?.message || 'Failed to delete product'),
           })
         },
@@ -162,12 +135,12 @@ export function ProductsPage() {
     [navigate, deleteProduct],
   )
 
-  const columns: ColumnDef<ProductRow>[] = useMemo(
+  const columns: ColumnDef<ProductListRow>[] = useMemo(
     () => [
       {
         id: 'search',
         accessorFn: (row) =>
-          `${row.name} ${row.category} ${row.variants.map((v) => v.skuCode).join(' ')} ${row.variants.map((v) => v.attributes).join(' ')}`,
+          `${row.displayName} ${row.baseName} ${row.category} ${row.skuCode} ${row.attributes}`,
         header: '',
         enableHiding: false,
         enableSorting: false,
@@ -178,13 +151,14 @@ export function ProductsPage() {
         header: 'Product',
         cell: ({ row }) => (
           <button
-            className="text-sm font-medium hover:underline cursor-pointer text-left"
+            className="block max-w-full truncate text-left text-sm font-medium hover:underline"
+            title={row.original.displayName}
             onClick={(e) => {
               e.stopPropagation()
-              navigate({ to: `/products/${row.original.id}` })
+              navigate({ to: `/products/${row.original.productId}` })
             }}
           >
-            {row.original.name}
+            {row.original.displayName}
           </button>
         ),
       },
@@ -225,7 +199,7 @@ export function ProductsPage() {
     [navigate],
   )
 
-  const filterableColumns: DataTableFilterableColumn<ProductRow>[] = useMemo(
+  const filterableColumns: DataTableFilterableColumn<ProductListRow>[] = useMemo(
     () => [
       ...(allCategories.length > 0
         ? [
@@ -233,7 +207,7 @@ export function ProductsPage() {
               id: 'categoryFilter',
               title: 'Category',
               options: allCategories.map((cat) => ({ label: cat, value: cat })),
-            } as DataTableFilterableColumn<ProductRow>,
+            } as DataTableFilterableColumn<ProductListRow>,
           ]
         : []),
       {
@@ -252,9 +226,7 @@ export function ProductsPage() {
     <PageLayout
       title="Products"
       description={
-        allProducts.length > 0
-          ? `${allProducts.length} product${allProducts.length !== 1 ? 's' : ''}`
-          : undefined
+        productCount > 0 ? `${productCount} product${productCount !== 1 ? 's' : ''}` : undefined
       }
       action={
         <div className="flex items-center gap-2">
@@ -286,14 +258,11 @@ export function ProductsPage() {
         filterableColumns={filterableColumns}
         rowActions={rowActions}
         isLoading={isLoading}
-        expandOnRowClick
         groupByKey={(row) => row.category}
         emptyState={{
           title: 'No products found',
           description: 'Try adjusting your search or filters',
         }}
-        renderSubComponent={(props) => <VariantSubTable {...props} />}
-        getRowCanExpand={(row) => row.variants.length > 0}
         defaultPageSize={10}
       />
       <ProductImportDialog open={importOpen} onOpenChange={setImportOpen} />
