@@ -11,6 +11,7 @@
     "postinstall": "prisma generate",
     "dev": "bun run --watch src/server.ts",
     "start": "bun run src/server.ts",
+    "start:prod": "bun run src/prod-server.ts",
     "build": "true",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
