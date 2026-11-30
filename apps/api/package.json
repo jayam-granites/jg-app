@@ -19,6 +19,7 @@
     "prisma:studio": "prisma studio",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "bun run prisma/seed.ts",
+    "prisma:seed:safe": "bun run prisma/seed-safe.ts",
     "prisma:seed:export": "bun run prisma/export-seed-data.ts > prisma/seed-data.json",
     "prisma:seed:production": "bun run prisma/seed-production.ts",
     "prisma:seed:units": "bun run prisma/seed-units.ts",

@@ -1,12 +1,24 @@
 # Docker
 
 The stack runs three services: Postgres 15, the Hono/Bun API, and the Vite web app
-(served as static files by nginx in production). Migrations are applied by the API
-container on startup.
+(served as static files by nginx in production).
+
+On every API start the container entrypoint:
+
+1. applies committed Prisma migrations (`prisma migrate deploy`);
+2. runs the first-time seed **once** — completion is recorded in the `seed_runs`
+   table and protected by a Postgres advisory lock, so restarting or scaling the
+   API never duplicates rows or overwrites data edited in the app. An existing
+   populated database is marked as seeded without replaying the snapshot;
+3. starts the Bun server (or the watch-mode dev server with the dev overlay).
+
+Set `SEED_ON_STARTUP=false` to disable automatic seeding (for example when the
+database was already provisioned).
 
 ## Quick start
 
 ```sh
+cp .env.docker.example .env   # set the SEED_*_PASSWORD values before the first start
 docker compose up -d --build
 ```
 
@@ -15,7 +27,12 @@ docker compose up -d --build
 - API docs: http://localhost:3001/api/reference
 
 Stop with `docker compose down`. Add `-v` to also remove the database and backup
-volumes (`docker compose down -v`).
+volumes (`docker compose down -v`). Recreating the database volume also clears the
+seed marker, so the next start seeds a fresh database.
+
+If no `SEED_SUPER_ADMIN_*` / `SEED_ADMIN_*` credentials are configured, the catalog
+is still seeded but there is no account you can log in with. Set them in `.env`
+and run `make docker-seed-force` to create the admin credentials.
 
 ## Configuration
 
@@ -36,6 +53,8 @@ Key points:
 - Set a random `BETTER_AUTH_SECRET` (32+ characters) for anything beyond local dev.
 - URL-encode special characters in `POSTGRES_PASSWORD` before it is interpolated into
   `DATABASE_URL`.
+- `BACKUP_ENCRYPTION_KEY` may be empty, but if set it must be 64 hex characters
+  (`openssl rand -hex 32`).
 
 ## Development (hot reload)
 
@@ -44,8 +63,9 @@ make docker-dev
 # or: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
-This uses the `development` targets, bind-mounts the source, and runs the API with
-watch mode. Both images still listen on container port 80 (web) and 3001 (API).
+This uses the `development` targets and bind-mounts the source. Migrations and the
+one-time seed still run from the API entrypoint. Both images listen on container
+port 80 (web) and 3001 (API).
 
 ## Database helpers
 
@@ -53,8 +73,11 @@ watch mode. Both images still listen on container port 80 (web) and 3001 (API).
 # Apply migrations manually (they also run automatically on API start)
 docker compose exec api bun run --cwd apps/api prisma migrate deploy
 
-# Seed lookup data and the optional admin account
-docker compose run --rm api bun run --cwd apps/api prisma:seed
+# Safe seed: only if the snapshot has never been applied (same as startup)
+docker compose run --rm api bun run --cwd apps/api prisma:seed:safe   # or: make docker-seed
+
+# Force re-apply the snapshot and env-driven admin credentials
+make docker-seed-force
 
 # Prisma Studio (add a port mapping if needed)
 docker compose run --rm --service-ports api bun run --cwd apps/api prisma:studio
@@ -78,6 +101,9 @@ docker compose cp api:/app/backup/db_backup_prod_2026-11-26_02-00-00_SCHEDULED.d
   update `VITE_API_URL`, `WEB_ORIGIN`, and `BETTER_AUTH_URL` to match.
 - **Web loads but API calls fail / CORS error:** confirm `VITE_API_URL` points at the
   host-reachable API URL and `WEB_ORIGIN` matches the web URL, then rebuild.
-- **API exits during startup:** check `docker compose logs api`; the command runs
-  `prisma migrate deploy` before starting the server, so migration errors are shown
-  there.
+- **API exits during startup:** check `docker compose logs api`. The entrypoint
+  runs migrations and the one-time seed before starting the server, so both
+  migration and seed errors are shown there.
+- **Seed skipped unexpectedly:** the `default` row in `seed_runs` marks the snapshot
+  as applied. To replay it, use `make docker-seed-force`; to let a fresh seed run
+  again, recreate the database volume with `docker compose down -v`.

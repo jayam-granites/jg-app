@@ -1,4 +1,4 @@
-.PHONY: dev dev-api dev-web build lint typecheck clean setup db-generate db-push db-migrate db-studio db-seed docker-up docker-down docker-dev docker-logs docker-seed deploy deploy-api deploy-web
+.PHONY: dev dev-api dev-web build lint typecheck clean setup db-generate db-push db-migrate db-studio db-seed docker-up docker-down docker-dev docker-logs docker-seed docker-seed-force deploy deploy-api deploy-web
 
 dev:
 	bun run dev
@@ -55,7 +55,12 @@ docker-dev:
 docker-logs:
 	docker compose logs -f
 
+# Safe seed: only applies the snapshot if it has never been applied before.
 docker-seed:
+	docker compose run --rm api bun run --cwd apps/api prisma:seed:safe
+
+# Force a full re-apply of the snapshot and env-driven admin credentials.
+docker-seed-force:
 	docker compose run --rm api bun run --cwd apps/api prisma:seed
 
 # Cloudflare Workers

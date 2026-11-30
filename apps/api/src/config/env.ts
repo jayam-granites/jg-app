@@ -1,4 +1,4 @@
-import { object, string, pipe, minLength, optional, parse, regex } from 'valibot'
+import { object, string, pipe, minLength, optional, parse } from 'valibot'
 import { normalizeDatabaseUrl } from './database-url'
 
 const envSchema = object({
@@ -13,7 +13,8 @@ const envSchema = object({
   WHATSAPP_API_URL: optional(string()),
   WHATSAPP_API_KEY: optional(string()),
   WHATSAPP_SESSION_ID: optional(string()),
-  BACKUP_ENCRYPTION_KEY: optional(pipe(string(), regex(/^[a-fA-F0-9]{64}$/, 'BACKUP_ENCRYPTION_KEY must be 64 hex characters (32 bytes)'))),
+  // Empty strings are treated as unset; Compose passes an empty value by default.
+  BACKUP_ENCRYPTION_KEY: optional(string()),
   BACKUP_OAUTH_REDIRECT_URI: optional(string()),
   BACKUP_ENV_LABEL: optional(string(), 'prod'),
   BACKUP_TIMEZONE: optional(pipe(string(), minLength(1)), 'Asia/Kolkata'),
@@ -42,6 +43,10 @@ function validateEnv() {
   const whatsappSessionId = result.WHATSAPP_SESSION_ID?.trim() || undefined
   const whatsappValues = [whatsappApiUrl, whatsappApiKey, whatsappSessionId]
   const whatsappConfigured = whatsappValues.every(Boolean)
+  const backupEncryptionKey = result.BACKUP_ENCRYPTION_KEY?.trim()
+  if (backupEncryptionKey && !/^[a-fA-F0-9]{64}$/.test(backupEncryptionKey)) {
+    throw new Error('BACKUP_ENCRYPTION_KEY must be 64 hex characters (32 bytes)')
+  }
 
   if (whatsappValues.some(Boolean) && !whatsappConfigured) {
     throw new Error(
@@ -65,7 +70,7 @@ function validateEnv() {
     betterAuthUrl: result.BETTER_AUTH_URL ?? `http://localhost:${port}`,
     webOrigin: result.WEB_ORIGIN,
     expenseScheduleTimeZone: result.EXPENSE_SCHEDULE_TIME_ZONE,
-    backupEncryptionKey: result.BACKUP_ENCRYPTION_KEY?.trim(),
+    backupEncryptionKey,
     backupOAuthRedirectUri: result.BACKUP_OAUTH_REDIRECT_URI?.trim() || undefined,
     backupEnvLabel: normalizeEnvLabel(result.BACKUP_ENV_LABEL),
     backupTimeZone: validateTimeZone(result.BACKUP_TIMEZONE, 'BACKUP_TIMEZONE'),

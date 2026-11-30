@@ -1,4 +1,5 @@
-# Overlay for local development: hot reload + migrations on API start.
+# Overlay for local development: hot reload (migrations and the one-time seed
+# still run from the API entrypoint).
 # Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 services:
   api:
@@ -11,7 +12,6 @@ services:
       - ./apps/api/prisma:/app/apps/api/prisma
       - ./packages:/app/packages
       - backup-data:/app/backup
-    command: ["sh", "-c", "bun run --cwd apps/api prisma migrate deploy && bun run --cwd apps/api dev"]
 
   web:
     build:

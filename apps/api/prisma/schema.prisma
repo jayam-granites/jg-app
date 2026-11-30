@@ -1560,3 +1560,11 @@ model Notification {
   @@index([isRead, createdAt])
   @@map("notifications")
 }
+
+/// Marks the snapshot seed as applied so startup seeding only happens once.
+model SeedRun {
+  name        String   @id
+  completedAt DateTime @default(now()) @map("completed_at")
+
+  @@map("seed_runs")
+}
