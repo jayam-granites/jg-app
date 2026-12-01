@@ -45,6 +45,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     label: 'Main',
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard, permission: 'reports:read' },
+      { label: 'Enquiries', to: '/enquiries', icon: ClipboardList, permission: 'enquiries:read' },
     ],
   },
   {
@@ -100,7 +101,6 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     items: [
       { label: 'Tasks & Follow-ups', to: '/tasks', icon: CalendarClock, permission: 'enquiries:read' },
       { label: 'CRM Directory', to: '/crm', icon: ContactRound, permission: 'enquiries:read' },
-      { label: 'Enquiries', to: '/enquiries', icon: ClipboardList, permission: 'enquiries:read' },
       { label: 'Trade Contacts', to: '/resources', icon: Users, permission: 'enquiries:read' },
     ],
   },
