@@ -9,6 +9,7 @@ import { brokersRoutes } from '#/modules/brokers/brokers.routes'
 import { transportRoutes } from '#/modules/transport/transport.routes'
 import { expenseSchedulesRoutes } from '#/modules/expense-schedules/expense-schedules.routes'
 import { expensesRoutes } from '#/modules/expenses/expenses.routes'
+import { usageLogsRoutes } from '#/modules/usage-logs/usage-logs.routes'
 import { slabsRoutes } from '#/modules/slabs/slabs.routes'
 import { measurementsRoutes } from '#/modules/measurements/measurements.routes'
 import { customersRoutes } from '#/modules/customers/customers.routes'
@@ -82,6 +83,7 @@ const api = new Hono<AuthEnvironment>()
   .use('/masters/*', readWrite('catalog:read', 'catalog:write'))
   .use('/suppliers/*', readWrite('cost_control:read', 'cost_control:write'))
   .use('/expenses/*', readWrite('cost_control:read', 'cost_control:write'))
+  .use('/usage-logs/*', readWrite('cost_control:read', 'cost_control:write'))
   .use('/expense-schedules/*', readWrite('cost_control:read', 'cost_control:write'))
   .use('/purchase-orders/*', readWrite('cost_control:read', 'cost_control:write'))
   .use('/purchase-receipts/*', readWrite('cost_control:read', 'cost_control:write'))
@@ -103,6 +105,7 @@ const api = new Hono<AuthEnvironment>()
   .route('/transport', transportRoutes)
   .route('/expense-schedules', expenseSchedulesRoutes)
   .route('/expenses', expensesRoutes)
+  .route('/usage-logs', usageLogsRoutes)
   .route('/slabs', slabsRoutes)
   .route('/measurements', measurementsRoutes)
   .route('/customers', customersRoutes)

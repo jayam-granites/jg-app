@@ -13,7 +13,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { RichTextEditor } from '@/components/ui/rich-text-editor'
 import { useExpenses, useCreateExpense, useUpdateExpense, useDeleteExpense } from '../hooks/use-expenses'
+import { UsageLogsPanel } from '../components/usage-logs-panel'
 import { useCategories, useCreateCategory } from '@/features/masters/hooks/use-masters'
 import { useLookupOptions } from '@/features/masters/hooks/use-lookups'
 import { useExpenseSchedules } from '@/features/expense-schedules/hooks/use-expense-schedules'
@@ -24,6 +27,7 @@ import { cn } from '@/lib/utils'
 import { formatDate, formatMonth } from '@/lib/date'
 import dayjs from '@/lib/dayjs'
 import { api } from '@/lib/api'
+import { htmlToText } from '@/lib/html'
 
 type DatePeriod = 'all' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom'
 
@@ -63,6 +67,7 @@ export function ExpensesPage() {
   const paymentModes = paymentModeOptionsRes?.data?.[LOOKUP_GROUPS.PAYMENT_MODE] ?? []
 
   const [isOpen, setIsOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<'expenses' | 'usage'>('expenses')
   const [editingItem, setEditingItem] = useState<ExpenseRow | null>(null)
   const [expenseDate, setExpenseDate] = useState('')
   const [categoryId, setCategoryId] = useState('')
@@ -266,7 +271,7 @@ export function ExpensesPage() {
         header: 'Remarks',
         cell: ({ getValue }) => {
           const val = getValue() as string | null
-          return <span className="text-sm text-muted-foreground">{val ?? '-'}</span>
+          return <span className="text-sm text-muted-foreground">{htmlToText(val) || '-'}</span>
         },
       },
       {
@@ -354,6 +359,7 @@ export function ExpensesPage() {
     e.preventDefault()
     setErrors({})
     setServerError(null)
+    const remarksValue = htmlToText(remarks).trim() ? remarks : ''
 
     const result = safeParse(CreateExpenseSchema, {
       expenseDate,
@@ -365,7 +371,7 @@ export function ExpensesPage() {
       paymentMode: paymentMode.trim() || undefined,
       accountId: accountId ? Number(accountId) : undefined,
       referenceNumber: referenceNumber.trim() || undefined,
-      remarks: remarks.trim() || undefined,
+      remarks: remarksValue || undefined,
       isActive,
     })
 
@@ -391,7 +397,7 @@ export function ExpensesPage() {
       paymentMode: paymentMode.trim() || undefined,
       accountId: accountId ? Number(accountId) : undefined,
       referenceNumber: referenceNumber.trim() || undefined,
-      remarks: remarks.trim() || undefined,
+      remarks: remarksValue,
       isActive,
     }
 
@@ -417,13 +423,26 @@ export function ExpensesPage() {
   return (
     <PageLayout
       title="Expenses"
-      description="Manage business expenses"
+      description="Manage business expenses and track recurring day-to-day usage"
       action={
-        <Button onClick={() => setIsOpen(true)} className="rounded-lg shadow-xs">
-          <Plus className="mr-2 size-4" /> Create Expense
-        </Button>
+        activeTab === 'expenses' ? (
+          <Button onClick={() => setIsOpen(true)} className="rounded-lg shadow-xs">
+            <Plus className="mr-2 size-4" /> Create Expense
+          </Button>
+        ) : null
       }
     >
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as 'expenses' | 'usage')}
+        className="flex flex-col gap-4"
+      >
+        <TabsList className="w-fit">
+          <TabsTrigger value="expenses">Expenses</TabsTrigger>
+          <TabsTrigger value="usage">Usage logs</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="expenses" className="mt-0">
       <DataTable
         columns={columns}
         data={filteredTableData}
@@ -663,10 +682,10 @@ export function ExpensesPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="expense-remarks" className="text-sm font-semibold">Remarks</Label>
-                <Input
+                <RichTextEditor
                   id="expense-remarks"
                   value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
+                  onChange={setRemarks}
                   placeholder="Optional remarks"
                 />
               </div>
@@ -699,6 +718,12 @@ export function ExpensesPage() {
           </div>
         </SheetContent>
       </Sheet>
+        </TabsContent>
+
+        <TabsContent value="usage" className="mt-0">
+          <UsageLogsPanel />
+        </TabsContent>
+      </Tabs>
     </PageLayout>
   )
 }

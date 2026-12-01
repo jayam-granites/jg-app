@@ -14,6 +14,8 @@ export type DashboardOverview = {
     profit: DashboardMetric
     outstanding: number
     outstandingCount: number
+    unpaidExpenses: number
+    unpaidExpenseCount: number
     totalRevenue: number
     totalExpenses: number
     customers: number
@@ -132,6 +134,7 @@ export const dashboardRepository = {
             id: true,
             expenseDate: true,
             amount: true,
+            isPaid: true,
             category: { select: { name: true } },
           },
           orderBy: [{ expenseDate: 'desc' }, { id: 'desc' }],
@@ -193,6 +196,8 @@ export const dashboardRepository = {
       (sum, invoice) => sum + Math.max(0, Number(invoice.balanceAmount ?? 0)),
       0,
     )
+    const unpaidExpenses = expenses.filter((expense) => !expense.isPaid)
+    const unpaidExpenseTotal = unpaidExpenses.reduce((sum, expense) => sum + Number(expense.amount ?? 0), 0)
     const totalRevenue = activeInvoices.reduce(
       (sum, invoice) => sum + Number(invoice.grandTotal ?? 0),
       0,
@@ -440,6 +445,8 @@ export const dashboardRepository = {
         profit: profitMetric,
         outstanding: round2(outstanding),
         outstandingCount: outstandingInvoices.length,
+        unpaidExpenses: round2(unpaidExpenseTotal),
+        unpaidExpenseCount: unpaidExpenses.length,
         totalRevenue: round2(totalRevenue),
         totalExpenses: round2(totalExpenses),
         customers,

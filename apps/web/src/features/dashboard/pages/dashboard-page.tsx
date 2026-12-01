@@ -204,7 +204,7 @@ export function DashboardPage() {
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-4 w-72" />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {Array.from({ length: 4 }).map((_, index) => (
             <Skeleton key={index} className="h-36 rounded-lg" />
           ))}
@@ -301,6 +301,15 @@ export function DashboardPage() {
           tone="red"
           caption={`${formatNumber(summary.outstandingCount)} invoice${
             summary.outstandingCount === 1 ? '' : 's'
+          } awaiting payment`}
+        />
+        <KpiCard
+          title="Unpaid expenses"
+          value={formatCurrency(summary.unpaidExpenses)}
+          icon={Wallet}
+          tone="orange"
+          caption={`${formatNumber(summary.unpaidExpenseCount)} expense${
+            summary.unpaidExpenseCount === 1 ? '' : 's'
           } awaiting payment`}
         />
       </div>

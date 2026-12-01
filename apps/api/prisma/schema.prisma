@@ -143,6 +143,12 @@ enum ExpenseFrequency {
   CUSTOM
 }
 
+enum UsageFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
 model Category {
   id Int @id @default(autoincrement())
 
@@ -776,6 +782,38 @@ model Expense {
   @@unique([expenseScheduleId, scheduleOccurrenceDate])
   @@index([expenseDate, isActive, isPurchaseExpense])
   @@map("expenses")
+}
+
+model UsageItem {
+  id        Int             @id @default(autoincrement())
+  name      String
+  unit      String
+  unitPrice Decimal         @map("unit_price") @db.Decimal(12, 2)
+  frequency UsageFrequency @default(DAILY)
+  isActive  Boolean         @default(true) @map("is_active")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  logs UsageLog[]
+
+  @@index([isActive, name])
+  @@map("usage_items")
+}
+
+model UsageLog {
+  id          Int      @id @default(autoincrement())
+  itemId      Int      @map("item_id")
+  periodStart DateTime @map("period_start")
+  slot        String   @default("TOTAL")
+  quantity    Int
+  unitPrice   Decimal  @map("unit_price") @db.Decimal(12, 2)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  item UsageItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, periodStart, slot])
+  @@index([periodStart])
+  @@map("usage_logs")
 }
 
 model ExpenseAllocation {

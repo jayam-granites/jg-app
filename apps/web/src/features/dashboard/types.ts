@@ -12,6 +12,8 @@ export type DashboardData = {
     profit: DashboardMetric
     outstanding: number
     outstandingCount: number
+    unpaidExpenses: number
+    unpaidExpenseCount: number
     totalRevenue: number
     totalExpenses: number
     customers: number
