@@ -24,6 +24,20 @@ export type EnquiryRow = {
   closeReason?: string | null
   followUpDueDate?: string | null
   isActive: boolean
+  createdAt: string
+  updatedAt?: string
+}
+
+export type EnquiryTask = {
+  id: number
+  title: string
+  status: string
+  dueDate: string
+  priority: string
+}
+
+export type EnquiryDetail = EnquiryRow & {
+  tasks: EnquiryTask[]
 }
 
 export function useEnquiries() {
@@ -33,6 +47,33 @@ export function useEnquiries() {
       api.api.enquiries.$get().then((response: Response) => response.json()) as Promise<{
         data: EnquiryRow[]
       }>,
+  })
+}
+
+export function useEnquiry(id: number | null) {
+  return useQuery({
+    queryKey: ['enquiries', id],
+    enabled: id != null,
+    queryFn: async (): Promise<EnquiryDetail> => {
+      const response = await api.api.enquiries[':id'].$get({
+        param: { id: String(id) },
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error?.message ?? 'Failed to load enquiry')
+      }
+      const result = (await response.json()) as { data: EnquiryDetail }
+      const detail = result.data
+      // The detail endpoint returns linked tasks but not the derived due date
+      // that the list endpoint exposes, so pick the earliest open one here.
+      const nextTask = (detail.tasks ?? [])
+        .filter((task) => task.status === 'PENDING' || task.status === 'IN_PROGRESS')
+        .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())[0]
+      return {
+        ...detail,
+        followUpDueDate: detail.followUpDueDate ?? nextTask?.dueDate ?? null,
+      }
+    },
   })
 }
 

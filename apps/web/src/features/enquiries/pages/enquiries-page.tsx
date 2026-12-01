@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { CalendarRange, History, Plus, Search, X } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { safeParse } from 'valibot'
+import dayjs from '@/lib/dayjs'
 import {
   CreateCustomerEnquirySchema,
   UpdateCustomerEnquirySchema,
@@ -12,12 +13,15 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { htmlToText } from '@/lib/html'
+import { formatDate } from '@/lib/date'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { RichTextEditor } from '@/components/ui/rich-text-editor'
+import { DatePicker } from '@/shared/components/date-picker'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
+import { EnquiryHistoryDrawer } from '../components/enquiry-history-drawer'
 import {
   useArchiveEnquiry,
   useCreateEnquiry,
@@ -35,6 +39,9 @@ const statuses: EnquiryStatus[] = [
   'CLOSED_WON',
   'CLOSED_LOST',
 ]
+
+type DatePeriod = 'all' | 'today' | 'weekly' | 'monthly' | 'yearly' | 'custom'
+type EnquiryTableRow = EnquiryRow & { searchText: string }
 
 function toLocalInputValue(value: string): string {
   const date = new Date(value)
@@ -61,7 +68,19 @@ export function EnquiriesPage() {
   const [isActive, setIsActive] = useState(true)
   const [error, setError] = useState('')
 
+  const [historyId, setHistoryId] = useState<number | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [period, setPeriod] = useState<DatePeriod>('all')
+  const [customFrom, setCustomFrom] = useState('')
+  const [customTo, setCustomTo] = useState('')
+
   const isClosed = status === 'CLOSED_WON' || status === 'CLOSED_LOST'
+
+  const openHistory = (id: number) => {
+    setHistoryId(id)
+    setHistoryOpen(true)
+  }
 
   const reset = (nextOpen: boolean) => {
     setOpen(nextOpen)
@@ -91,8 +110,68 @@ export function EnquiriesPage() {
     setOpen(true)
   }
 
-  const rowActions: DataTableRowAction<EnquiryRow>[] = useMemo(
+  const tableData = useMemo<EnquiryTableRow[]>(
+    () =>
+      enquiries.map((row) => ({
+        ...row,
+        searchText: [row.customerName, row.mobile, htmlToText(row.requirementsNotes)]
+          .join(' ')
+          .toLowerCase(),
+      })),
+    [enquiries],
+  )
+
+  const periodRange = useMemo(() => {
+    if (period === 'all') return null
+
+    const now = dayjs()
+    if (period === 'today') {
+      return { start: now.startOf('day'), end: now.endOf('day') }
+    }
+    if (period === 'weekly') {
+      const start = now.startOf('day').subtract((now.day() + 6) % 7, 'day')
+      return { start, end: start.add(6, 'day').endOf('day') }
+    }
+    if (period === 'monthly') {
+      return { start: now.startOf('month'), end: now.endOf('month') }
+    }
+    if (period === 'yearly') {
+      return { start: now.startOf('year'), end: now.endOf('year') }
+    }
+    if (!customFrom && !customTo) return null
+
+    return {
+      start: customFrom ? dayjs(customFrom).startOf('day') : undefined,
+      end: customTo ? dayjs(customTo).endOf('day') : undefined,
+    }
+  }, [period, customFrom, customTo])
+
+  const filteredTableData = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    return tableData.filter((row) => {
+      if (term && !row.searchText.includes(term)) return false
+      const createdAt = dayjs(row.createdAt)
+      if (!createdAt.isValid()) return true
+      if (periodRange?.start && createdAt.isBefore(periodRange.start)) return false
+      if (periodRange?.end && createdAt.isAfter(periodRange.end)) return false
+      return true
+    })
+  }, [tableData, search, periodRange])
+
+  const clearFilters = () => {
+    setSearch('')
+    setPeriod('all')
+    setCustomFrom('')
+    setCustomTo('')
+  }
+
+  const rowActions: DataTableRowAction<EnquiryTableRow>[] = useMemo(
     () => [
+      {
+        label: 'View history',
+        icon: History,
+        onClick: (enquiry) => openHistory(enquiry.id),
+      },
       { label: 'Edit', onClick: edit },
       {
         label: 'Log follow-up',
@@ -110,9 +189,56 @@ export function EnquiriesPage() {
     [archiveEnquiry, logFollowUp, updateEnquiry],
   )
 
-  const columns: ColumnDef<EnquiryRow>[] = [
-    { accessorKey: 'customerName', header: 'Customer' },
+  const columns: ColumnDef<EnquiryTableRow>[] = [
+    {
+      accessorKey: 'customerName',
+      header: 'Customer',
+      cell: ({ row, getValue }) => (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            openHistory(row.original.id)
+          }}
+          className="text-left font-medium text-primary hover:underline"
+          title="View enquiry history"
+        >
+          {getValue<string>()}
+        </button>
+      ),
+    },
     { accessorKey: 'mobile', header: 'Mobile' },
+    {
+      accessorKey: 'requirementsNotes',
+      header: 'Requirements',
+      cell: ({ getValue }) => {
+        const text = htmlToText(getValue<string | null>())
+        return (
+          <span className="block max-w-[280px] truncate text-xs text-muted-foreground" title={text}>
+            {text || '—'}
+          </span>
+        )
+      },
+    },
+    {
+      accessorKey: 'createdAt',
+      header: 'Created',
+      cell: ({ getValue }) => (
+        <span className="text-sm text-muted-foreground">{formatDate(getValue<string>())}</span>
+      ),
+    },
+    {
+      accessorKey: 'followUpDueDate',
+      header: 'Next follow-up',
+      cell: ({ getValue }) => {
+        const value = getValue<string | null>()
+        return (
+          <span className="text-sm text-muted-foreground">
+            {value ? dayjs(value).format('DD MMM YYYY HH:mm') : '—'}
+          </span>
+        )
+      },
+    },
     {
       accessorKey: 'status',
       header: 'Status',
@@ -156,6 +282,13 @@ export function EnquiriesPage() {
           </Badge>
         )
       },
+    },
+    {
+      id: 'actions',
+      header: '',
+      enableSorting: false,
+      enableHiding: false,
+      cell: () => null,
     },
   ]
 
@@ -218,20 +351,85 @@ export function EnquiriesPage() {
     >
       <DataTable
         columns={columns}
-        data={enquiries}
-        searchKey={{ id: 'customerName', placeholder: 'Search enquiries...' }}
+        data={filteredTableData}
         rowActions={rowActions}
+        onRowClick={(row) => openHistory(row.id)}
         isLoading={isLoading}
         emptyState={{
           title: 'No enquiries found',
           description: 'Capture a customer requirement to start the follow-up pipeline.',
         }}
+        toolbarChildren={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-[240px]">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search customer, mobile, requirements…"
+                aria-label="Search enquiries"
+                className="h-9 pl-9"
+              />
+            </div>
+            <Select value={period} onValueChange={(value) => setPeriod(value as DatePeriod)}>
+              <SelectTrigger className="h-9 w-[150px] gap-2 rounded-lg text-xs font-medium" aria-label="Filter by date">
+                <CalendarRange className="size-3.5 text-muted-foreground" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All dates</SelectItem>
+                <SelectItem value="today">Today</SelectItem>
+                <SelectItem value="weekly">This week</SelectItem>
+                <SelectItem value="monthly">This month</SelectItem>
+                <SelectItem value="yearly">This year</SelectItem>
+                <SelectItem value="custom">Custom range</SelectItem>
+              </SelectContent>
+            </Select>
+            {period === 'custom' && (
+              <>
+                <DatePicker
+                  value={customFrom}
+                  onChange={setCustomFrom}
+                  placeholder="From date"
+                  className="h-9 w-[150px]"
+                />
+                <DatePicker
+                  value={customTo}
+                  onChange={setCustomTo}
+                  placeholder="To date"
+                  className="h-9 w-[150px]"
+                />
+              </>
+            )}
+            {(period !== 'all' || search) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                className="h-9 text-xs text-muted-foreground"
+              >
+                Clear
+                <X className="ml-1 size-3.5" />
+              </Button>
+            )}
+          </div>
+        }
       />
       {(archiveEnquiry.error || updateEnquiry.error || logFollowUp.error) && (
         <p role="alert" className="text-sm text-destructive">
           {(archiveEnquiry.error ?? updateEnquiry.error ?? logFollowUp.error)?.message}
         </p>
       )}
+
+      <EnquiryHistoryDrawer
+        enquiryId={historyId}
+        open={historyOpen}
+        onOpenChange={(nextOpen) => {
+          setHistoryOpen(nextOpen)
+          if (!nextOpen) setHistoryId(null)
+        }}
+      />
 
       <Sheet open={open} onOpenChange={reset}>
         <SheetContent className="flex h-full flex-col gap-6 sm:max-w-md">
@@ -249,12 +447,12 @@ export function EnquiriesPage() {
               <Input id="enquiry-mobile" value={mobile} onChange={(event) => setMobile(event.target.value)} required />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="enquiry-requirements">Requirements, quotes &amp; follow-up history</Label>
+              <Label htmlFor="enquiry-requirements">Requirements &amp; quotes</Label>
               <RichTextEditor
                 id="enquiry-requirements"
                 value={requirementsNotes}
                 onChange={setRequirementsNotes}
-                placeholder="Type requirements, quote details and follow-up notes…"
+                placeholder="Type requirements and quote details…"
               />
             </div>
             <div className="flex flex-col gap-2">
