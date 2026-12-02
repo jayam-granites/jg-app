@@ -32,8 +32,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Override this with a random 32+ character secret for anything but local dev.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-change-me-before-deploying}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3001}
-      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost}
+      WEB_ORIGINS: ${WEB_ORIGINS:-}
       EXPENSE_SCHEDULE_TIME_ZONE: ${EXPENSE_SCHEDULE_TIME_ZONE:-Asia/Kolkata}
       # AES-256-GCM key (openssl rand -hex 32) for the OAuth state cookie and stored Drive tokens.
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
@@ -56,8 +57,8 @@ services:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-}
       SEED_ADMIN_ROLE: ${SEED_ADMIN_ROLE:-admin}
-    ports:
-      - "${API_PORT:-3001}:3001"
+    expose:
+      - "3001"
     volumes:
       # Staging area for dump files uploaded to Google Drive (cleaned after each run).
       - backup-data:/app/backup
@@ -78,17 +79,35 @@ services:
       target: ${WEB_TARGET:-production}
       args:
         # Vite inlines this at build time for the production bundle.
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+        # Leave empty to use same-origin /api behind Caddy.
+        VITE_API_URL: ${VITE_API_URL:-}
     restart: unless-stopped
     environment:
       # Read by the Vite dev server when using the development target.
-      VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
-    ports:
-      - "${WEB_PORT:-5173}:80"
+      VITE_API_URL: ${VITE_API_URL:-}
+    expose:
+      - "80"
     depends_on:
       api:
         condition: service_healthy
 
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+      - web
+
 volumes:
   db-data:
   backup-data:
+  caddy-data:
+  caddy-config:

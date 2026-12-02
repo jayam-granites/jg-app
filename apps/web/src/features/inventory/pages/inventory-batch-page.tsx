@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useParams, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, MoreHorizontal, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Copy, MoreHorizontal, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -96,6 +96,42 @@ export function InventoryBatchPage() {
     }
     setNewSlabs((current) => [draft, ...current])
     requestAnimationFrame(() => widthInputRefs.current.get(draft.id)?.focus())
+  }
+
+  const createSlabDraftFrom = (source: {
+    length?: unknown
+    width?: unknown
+    thickness?: unknown
+  }): InventorySlabDraft => {
+    const prefix = `${batch?.batchNo ?? 'SLAB'}-S`
+    const usedSerials = new Set(
+      [...(batch?.slabs ?? []).map((slab: any) => slab.serialNo), ...newSlabs.map((item) => item.serialNo)],
+    )
+    let serialNumber = nextSerialNumber.current ?? (batch?.slabs?.length ?? 0) + newSlabs.length + 1
+    while (usedSerials.has(`${prefix}${serialNumber}`)) serialNumber += 1
+    nextSerialNumber.current = serialNumber + 1
+    return {
+      id: nextDraftId.current++,
+      serialNo: `${prefix}${serialNumber}`,
+      length: source.length == null ? '' : String(source.length),
+      width: source.width == null ? '' : String(source.width),
+      thickness: source.thickness == null ? '' : String(source.thickness),
+    }
+  }
+
+  const duplicateNewSlab = (draft: InventorySlabDraft) => {
+    const duplicated = createSlabDraftFrom(draft)
+    setNewSlabs((current) => {
+      const index = current.findIndex((item) => item.id === draft.id)
+      if (index === -1) return [...current, duplicated]
+      return [...current.slice(0, index + 1), duplicated, ...current.slice(index + 1)]
+    })
+    setDraftError('')
+  }
+
+  const duplicateSavedSlab = (slab: any) => {
+    setNewSlabs((current) => [createSlabDraftFrom(slab), ...current])
+    setDraftError('')
   }
 
   const updateNewSlab = (id: number, field: keyof Omit<InventorySlabDraft, 'id'>, value: string) => {
@@ -395,7 +431,18 @@ export function InventoryBatchPage() {
                         <td />
                         <td />
                         <td className="px-2 py-2">
-                          <div className="flex justify-end">
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              aria-label={`Duplicate slab ${newSlab.serialNo}`}
+                              title="Duplicate slab"
+                              onClick={() => duplicateNewSlab(newSlab)}
+                              disabled={createSlabs.isPending}
+                            >
+                              <Copy />
+                            </Button>
                             <Button
                               type="button"
                               size="icon"
@@ -527,33 +574,50 @@ export function InventoryBatchPage() {
                             </Button>
                           </div>
                         ) : (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                type="button"
-                                size="icon"
-                                variant="ghost"
-                                aria-label={`Slab actions ${slab.serialNo ?? slab.id}`}
-                                disabled={editingSlabId !== null}
-                              >
-                                <MoreHorizontal />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => startEditSlab(slab)}>
-                                <Pencil />
-                                Edit
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                className="text-destructive focus:text-destructive"
-                                disabled={slab.isSold || deleteSlabMutation.isPending}
-                                onSelect={() => void handleDeleteSlab(slab)}
-                              >
-                                <Trash2 />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              aria-label={`Duplicate slab ${slab.serialNo ?? slab.id}`}
+                              title="Duplicate slab"
+                              onClick={() => duplicateSavedSlab(slab)}
+                              disabled={editingSlabId !== null}
+                            >
+                              <Copy />
+                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  aria-label={`Slab actions ${slab.serialNo ?? slab.id}`}
+                                  disabled={editingSlabId !== null}
+                                >
+                                  <MoreHorizontal />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onSelect={() => duplicateSavedSlab(slab)}>
+                                  <Copy />
+                                  Duplicate slab
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => startEditSlab(slab)}>
+                                  <Pencil />
+                                  Edit
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-destructive focus:text-destructive"
+                                  disabled={slab.isSold || deleteSlabMutation.isPending}
+                                  onSelect={() => void handleDeleteSlab(slab)}
+                                >
+                                  <Trash2 />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         )}
                       </td>
                     </tr>

@@ -15,7 +15,13 @@ import { createApiDocument } from './api-document'
 const app = new Hono()
   // Must run first: binds a fresh Prisma client to each request on Workers.
   .use('/api/*', async (_c, next) => runWithRequestPrisma(() => next()))
-  .use('/api/*', cors({ origin: env.webOrigin, credentials: true }))
+  .use(
+    '/api/*',
+    cors({
+      origin: (origin) => (origin && env.webOrigins.includes(origin) ? origin : env.webOrigin),
+      credentials: true,
+    }),
+  )
   .use('/api/*', secureHeaders())
   .use('/api/*', loggerMiddleware)
   .use('/api/*', authMiddleware)

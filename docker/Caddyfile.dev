@@ -1,0 +1,15 @@
+{
+	admin off
+}
+
+:80 {
+	# Vite HMR uses WebSockets; Caddy reverse_proxy handles upgrade automatically.
+	@api path /api/* /api
+	handle @api {
+		reverse_proxy api:3001
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+}

@@ -1,60 +1,46 @@
 # Docker
 
-The stack runs three services: Postgres 15, the Hono/Bun API, and the Vite web app
-(served as static files by nginx in production).
+The stack runs four services: Postgres 15, the Hono/Bun API, the Vite web app (nginx in production, Vite dev server in development), and **Caddy** as the public reverse proxy.
+
+Caddy routes:
+- `/api/*` -> `api:3001`
+- everything else -> `web:80`
+
+This gives a single browser origin, so same-origin `/api` calls work without CORS/tunnel issues.
 
 On every API start the container entrypoint:
 
 1. applies committed Prisma migrations (`prisma migrate deploy`);
-2. runs the first-time seed **once** — completion is recorded in the `seed_runs`
-   table and protected by a Postgres advisory lock, so restarting or scaling the
-   API never duplicates rows or overwrites data edited in the app. An existing
-   populated database is marked as seeded without replaying the snapshot;
-3. starts the Bun server (or the watch-mode dev server with the dev overlay).
+2. runs the first-time seed **once** — completion is recorded in the `seed_runs` table and protected by a Postgres advisory lock;
+3. starts the Bun server (or watch-mode dev server with the dev overlay).
 
-Set `SEED_ON_STARTUP=false` to disable automatic seeding (for example when the
-database was already provisioned).
+Set `SEED_ON_STARTUP=false` to disable automatic seeding.
 
 ## Quick start
 
 ```sh
-cp .env.docker.example .env   # set the SEED_*_PASSWORD values before the first start
+cp .env.docker.example .env   # set SEED_* credentials and secrets before first start
 docker compose up -d --build
 ```
 
-- Web app: http://localhost:5173
-- API health: http://localhost:3001/api/health
-- API docs: http://localhost:3001/api/reference
+- App (via Caddy): http://localhost
+- API health: http://localhost/api/health
+- API docs: http://localhost/api/reference
 
-Stop with `docker compose down`. Add `-v` to also remove the database and backup
-volumes (`docker compose down -v`). Recreating the database volume also clears the
-seed marker, so the next start seeds a fresh database.
-
-If no `SEED_SUPER_ADMIN_*` / `SEED_ADMIN_*` credentials are configured, the catalog
-is still seeded but there is no account you can log in with. Set them in `.env`
-and run `make docker-seed-force` to create the admin credentials.
+Stop with `docker compose down`. Add `-v` to also remove database/backup/Caddy volumes.
 
 ## Configuration
 
-Defaults are defined in `docker-compose.yml`. To change them, copy the template and
-edit it; Compose reads the root `.env` automatically:
-
-```sh
-cp .env.docker.example .env
-docker compose up -d --build
-```
+Defaults are in `docker-compose.yml`; override via root `.env` (copy `.env.docker.example`).
 
 Key points:
 
-- `VITE_API_URL` is baked into the production web bundle at **build time**. Rebuild
-  the web image (`docker compose up -d --build web`) after changing it.
-- `WEB_ORIGIN` and `BETTER_AUTH_URL` must match the URLs the browser actually uses
-  (especially when changing `WEB_PORT` / `API_PORT`).
-- Set a random `BETTER_AUTH_SECRET` (32+ characters) for anything beyond local dev.
-- URL-encode special characters in `POSTGRES_PASSWORD` before it is interpolated into
-  `DATABASE_URL`.
-- `BACKUP_ENCRYPTION_KEY` may be empty, but if set it must be 64 hex characters
-  (`openssl rand -hex 32`).
+- `HTTP_PORT`/`HTTPS_PORT` control Caddy host ports. If you change the public URL/port, update `WEB_ORIGIN`, `BETTER_AUTH_URL`, and `BACKUP_OAUTH_REDIRECT_URI` as needed.
+- `VITE_API_URL` is baked into the production web bundle at **build time**. Leave empty for same-origin `/api` behind Caddy (recommended). Rebuild web after changing it: `docker compose up -d --build web`.
+- `WEB_ORIGINS` (comma-separated) adds extra allowed browser origins (devtunnels, LAN IPs, staging domains). `WEB_ORIGIN` is always included.
+- Set a random `BETTER_AUTH_SECRET` (32+ chars) outside local dev.
+- URL-encode special characters in `POSTGRES_PASSWORD`.
+- `BACKUP_ENCRYPTION_KEY` may be empty, but if set must be 64 hex chars (`openssl rand -hex 32`).
 
 ## Development (hot reload)
 
@@ -63,47 +49,30 @@ make docker-dev
 # or: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```
 
-This uses the `development` targets and bind-mounts the source. Migrations and the
-one-time seed still run from the API entrypoint. Both images listen on container
-port 80 (web) and 3001 (API).
+Uses development targets and bind-mounts source. Caddy uses `docker/Caddyfile.dev` and proxies to the Vite dev server (HMR/WebSockets supported) and API. Migrations and first-time seed still run from the API entrypoint.
 
 ## Database helpers
 
 ```sh
-# Apply migrations manually (they also run automatically on API start)
+# Apply migrations manually (also runs automatically on API start)
 docker compose exec api bun run --cwd apps/api prisma migrate deploy
 
-# Safe seed: only if the snapshot has never been applied (same as startup)
+# Safe seed: only if snapshot never applied
 docker compose run --rm api bun run --cwd apps/api prisma:seed:safe   # or: make docker-seed
 
-# Force re-apply the snapshot and env-driven admin credentials
+# Force re-apply snapshot and env-driven admin credentials
 make docker-seed-force
 
-# Prisma Studio (add a port mapping if needed)
+# Prisma Studio
 docker compose run --rm --service-ports api bun run --cwd apps/api prisma:studio
-
-# Backups are uploaded to Google Drive from Settings → Backup & Restore.
-# Restore them from that same screen; it creates a pre-restore snapshot first.
 ```
 
-Backups are JSON logical dumps created by the API through `pg`, so `pg_dump` is
-not needed. During a backup or restore a temporary file is written to the
-`backup-data` volume mounted at `/app/backup` in the API container and deleted
-in a `finally` block. To inspect one while it exists:
-
-```sh
-docker compose cp api:/app/backup/db_backup_prod_2026-11-26_02-00-00_SCHEDULED.dump ./backup/
-```
+Backups are JSON logical dumps created through `pg`; `pg_dump` is not required. Backup/restore uses the `backup-data` volume mounted at `/app/backup` and files are cleaned up after each run.
 
 ## Troubleshooting
 
-- **Port already in use:** set `API_PORT`, `WEB_PORT`, or `DB_PORT` in `.env`, and
-  update `VITE_API_URL`, `WEB_ORIGIN`, and `BETTER_AUTH_URL` to match.
-- **Web loads but API calls fail / CORS error:** confirm `VITE_API_URL` points at the
-  host-reachable API URL and `WEB_ORIGIN` matches the web URL, then rebuild.
-- **API exits during startup:** check `docker compose logs api`. The entrypoint
-  runs migrations and the one-time seed before starting the server, so both
-  migration and seed errors are shown there.
-- **Seed skipped unexpectedly:** the `default` row in `seed_runs` marks the snapshot
-  as applied. To replay it, use `make docker-seed-force`; to let a fresh seed run
-  again, recreate the database volume with `docker compose down -v`.
+- **Port already in use:** set `HTTP_PORT`/`HTTPS_PORT`/`DB_PORT` in `.env`, and update `WEB_ORIGIN`/`BETTER_AUTH_URL` to match the browser URL.
+- **Web loads but API calls fail / CORS:** ensure `WEB_ORIGIN` matches the browser origin; add extra origins to `WEB_ORIGINS`. If you changed `VITE_API_URL`, rebuild web.
+- **API exits during startup:** check `docker compose logs api`. Entrypoint runs migrations and first-time seed before server start.
+- **Seed skipped unexpectedly:** `seed_runs.default` marks snapshot applied. Use `make docker-seed-force`; or `docker compose down -v` for a fresh DB.
+- **DevTunnel:** forward only `HTTP_PORT` (default 80). Set `WEB_ORIGINS=https://<your-tunnel>`, `WEB_ORIGIN=https://<your-tunnel>`, `BETTER_AUTH_URL=https://<your-tunnel>`, then restart API/web as needed.

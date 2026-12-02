@@ -16,6 +16,9 @@ export default defineConfig({
     },
   },
   server: {
+    host: true,
+    // Needed for VS Code devtunnels / remote access; keep proxy for /api.
+    allowedHosts: true,
     proxy: {
       '/api': 'http://localhost:3001',
     },

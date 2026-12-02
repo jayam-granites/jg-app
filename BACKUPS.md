@@ -13,10 +13,11 @@ This uses your **normal Google account** (`jayamgranitestn39@gmail.com`) via OAu
    - Request the scope `https://www.googleapis.com/auth/drive` (full Drive access, needed to write into your existing folder).
 3. Create an **OAuth 2.0 Client ID** (type **Desktop app** if you don't want to manage a secret) and register one of these redirect URIs:
    ```
-   http://localhost:3001/api/oauth/drive/callback   # Web application client (default)
+   http://localhost/api/oauth/drive/callback   # Web application client behind Docker/Caddy
+   http://localhost:3001/api/oauth/drive/callback   # Direct local API (no reverse proxy)
    http://localhost:3001                            # Desktop app client (loopback, no path)
    ```
-   If you use the Desktop option, set `BACKUP_OAUTH_REDIRECT_URI=http://localhost:3001` in the API environment. For a deployed server set it to your public URL and register that exact value in Google Cloud Console instead.
+   For Docker/Caddy, register your public origin + `/api/oauth/drive/callback` (e.g. `https://your-domain/api/oauth/drive/callback`) and set `WEB_ORIGIN`/`BETTER_AUTH_URL` to that same origin. If you use the Desktop loopback option, set `BACKUP_OAUTH_REDIRECT_URI=http://localhost:3001` in the API environment and register that exact value in Google Cloud Console.
 4. Copy the **Client ID** into Settings → Backup & Restore, enter the folder ID or URL, and click **Connect Google Drive**. If you created a **Web application** client, also paste its **Client secret** (in Credentials → your client → Client secret); Google requires it for Web clients even though PKCE is used. Desktop app clients leave it blank. Sign in as `jayamgranitestn39@gmail.com` and approve the consent screen. The app then stores the refresh token encrypted and renews access tokens automatically.
 
 ## Server environment

@@ -1018,12 +1018,10 @@ export function SettingsPage() {
                     <span className="font-medium text-foreground">jayamgranitestn39@gmail.com</span>{' '}
                     ) and approve full Drive access. PKCE is used automatically; a Web application
                     client still needs its Client secret, while a Desktop app client does not. Add
-                    that account as a{' '}
-                    <strong>Test user</strong> on the OAuth consent screen, and register{' '}
-                    <code className="break-all">http://localhost:3001/api/oauth/drive/callback</code>{' '}
-                    as an authorized redirect URI. For a Desktop app client, register{' '}
-                    <code>http://localhost:3001</code> and set{' '}
-                    <code>BACKUP_OAUTH_REDIRECT_URI=http://localhost:3001</code>.
+                    that account as a <strong>Test user</strong> on the OAuth consent screen, and register{' '}
+                    <code className="break-all">{`${window.location.origin}/api/oauth/drive/callback`}</code>{' '}
+                    as an authorized redirect URI. For a Desktop app loopback client, register{' '}
+                    <code>http://localhost:3001</code> and set <code>BACKUP_OAUTH_REDIRECT_URI=http://localhost:3001</code> on the API.
                   </p>
                 </div>
               </div>
