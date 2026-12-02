@@ -7,6 +7,8 @@ import { PageLayout } from '@/shared/components/page-layout'
 import { useAuth } from '@/providers/auth'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import type { ProductVariantAttribute } from '@jg-app/shared'
+import { formatProductVariantLabel } from '@/features/products/product-display'
 import { useInventory } from '../hooks/use-inventory'
 
 type InventoryRow = {
@@ -28,6 +30,7 @@ type InventoryBatch = {
   productVariant?: {
     product?: { name?: string } | null
     skuCode?: string
+    attributes?: ProductVariantAttribute[]
   } | null
   totalQty: number | string
   availableQty: number | string
@@ -48,7 +51,12 @@ export function InventoryListPage() {
     return (batches as InventoryBatch[]).map((b) => ({
       id: b.id,
       batchNo: b.batchNo,
-      product: b.productVariant?.product?.name ?? '-',
+      product: b.productVariant
+        ? formatProductVariantLabel(
+            b.productVariant.product?.name ?? '',
+            b.productVariant.attributes,
+          ) || '-'
+        : '-',
       skuCode: b.productVariant?.skuCode ?? '-',
       totalQty: Number(b.totalQty),
       availableQty: Number(b.availableQty),

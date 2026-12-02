@@ -1,7 +1,7 @@
 import { createFileRoute, useParams, useNavigate } from '@tanstack/react-router'
 import { useState, useCallback, useMemo, useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
 import { Plus, Trash2, Save, X, ArrowLeft, Printer, Check, Copy, MoreHorizontal, FileSpreadsheet, FileDown, Share2, Eye, ShoppingCart } from 'lucide-react'
-import { isGraniteCategoryName } from '@jg-app/shared'
+import { isGraniteCategory } from '@jg-app/shared'
 import { generatePdf, previewPdf } from '@/lib/pdf'
 import { formatTotalArea, roundTotalArea, formatAreaValue } from '@/lib/area'
 import { PageLayout } from '@/shared/components/page-layout'
@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useProducts } from '@/features/products/hooks/use-products'
+import { formatProductVariantLabel } from '@/features/products/product-display'
 import { useSlabsByMeasurement, useCreateSlab, useDeleteSlab, useDeleteMeasurement, useMeasurement, useUpdateMeasurement } from '@/features/measurements/hooks/use-measurements'
 import { exportMeasurementToExcel, saveMeasurementPdf, shareMeasurementPdf, toMeasurementExport, buildMeasurementPdf } from '@/features/measurements/lib/export'
 import { useConvertMeasurementToSale } from '@/features/measurements/hooks/use-convert-to-sale'
@@ -47,6 +48,11 @@ export type ProductSlabTableHandle = {
 type PendingRemoval =
   | { kind: 'product'; productId: number; productName: string; slabCount: number }
   | { kind: 'measurement' }
+
+function productDisplayLabel(product: any): string {
+  const variant = product?.variants?.find((item: any) => item.isActive !== false) ?? product?.variants?.[0]
+  return formatProductVariantLabel(product?.name ?? '', variant?.attributes ?? [])
+}
 
 const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
   product: { id: number; name: string }
@@ -354,7 +360,7 @@ function MeasurementDetailPage() {
 
   const availableProducts = useMemo(
     () => products.filter((p: any) =>
-      !addedProductIds.includes(p.id) && isGraniteCategoryName(p.category?.name),
+      !addedProductIds.includes(p.id) && isGraniteCategory(p.category),
     ),
     [products, addedProductIds],
   )
@@ -644,7 +650,7 @@ function MeasurementDetailPage() {
                   <CommandList>
                     {availableProducts.length === 0 ? (
                       <CommandEmpty>
-                        {products.some((p: any) => isGraniteCategoryName(p.category?.name))
+                        {products.some((p: any) => isGraniteCategory(p.category))
                           ? 'All Granites products have been added.'
                           : 'No products found in the Granites category.'}
                       </CommandEmpty>
@@ -652,24 +658,28 @@ function MeasurementDetailPage() {
                       <>
                         <CommandEmpty>No products found.</CommandEmpty>
                         <CommandGroup>
-                          {availableProducts.map((p: any) => (
-                            <CommandItem
-                              key={p.id}
-                              onSelect={() => {
-                                setSelectedInDialog((prev) => {
-                                  const next = new Set(prev)
-                                  if (next.has(p.id)) next.delete(p.id)
-                                  else next.add(p.id)
-                                  return next
-                                })
-                              }}
-                            >
-                              <div className={`mr-2 flex size-4 items-center justify-center rounded-sm border border-primary ${selectedInDialog.has(p.id) ? 'bg-primary text-primary-foreground' : 'opacity-50'}`}>
-                                {selectedInDialog.has(p.id) && <Check className="size-3" />}
-                              </div>
-                              {p.name}
-                            </CommandItem>
-                          ))}
+                          {availableProducts.map((p: any) => {
+                            const label = productDisplayLabel(p)
+                            return (
+                              <CommandItem
+                                key={p.id}
+                                value={label}
+                                onSelect={() => {
+                                  setSelectedInDialog((prev) => {
+                                    const next = new Set(prev)
+                                    if (next.has(p.id)) next.delete(p.id)
+                                    else next.add(p.id)
+                                    return next
+                                  })
+                                }}
+                              >
+                                <div className={`mr-2 flex size-4 items-center justify-center rounded-sm border border-primary ${selectedInDialog.has(p.id) ? 'bg-primary text-primary-foreground' : 'opacity-50'}`}>
+                                  {selectedInDialog.has(p.id) && <Check className="size-3" />}
+                                </div>
+                                <span className="min-w-0 flex-1 whitespace-normal break-words">{label}</span>
+                              </CommandItem>
+                            )
+                          })}
                         </CommandGroup>
                       </>
                     )}

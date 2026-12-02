@@ -14,6 +14,7 @@ export type UsageItem = {
   unit: string
   unitPrice: number | string
   frequency: 'DAILY' | 'WEEKLY' | 'MONTHLY'
+  trackingMode: 'MORNING_EVENING' | 'TOTAL'
   isActive: boolean
 }
 

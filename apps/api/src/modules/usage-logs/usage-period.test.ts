@@ -35,4 +35,28 @@ describe('usage item and entry validation', () => {
       }).success,
     ).toBe(false)
   })
+
+  it('defaults daily items to morning and evening counts', () => {
+    const result = safeParse(CreateUsageItemSchema, {
+      name: 'Tea',
+      unit: 'cup',
+      unitPrice: 10,
+      frequency: 'DAILY',
+    })
+
+    expect(result.success).toBe(true)
+    if (result.success) expect(result.output.trackingMode).toBe('MORNING_EVENING')
+  })
+
+  it('accepts a single daily count for bottles and cans', () => {
+    expect(
+      safeParse(CreateUsageItemSchema, {
+        name: 'Water can',
+        unit: 'bottle',
+        unitPrice: 20,
+        frequency: 'DAILY',
+        trackingMode: 'TOTAL',
+      }).success,
+    ).toBe(true)
+  })
 })

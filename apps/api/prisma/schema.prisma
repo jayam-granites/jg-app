@@ -149,6 +149,11 @@ enum UsageFrequency {
   MONTHLY
 }
 
+enum UsageTrackingMode {
+  MORNING_EVENING
+  TOTAL
+}
+
 model Category {
   id Int @id @default(autoincrement())
 
@@ -785,14 +790,15 @@ model Expense {
 }
 
 model UsageItem {
-  id        Int             @id @default(autoincrement())
-  name      String
-  unit      String
-  unitPrice Decimal         @map("unit_price") @db.Decimal(12, 2)
-  frequency UsageFrequency @default(DAILY)
-  isActive  Boolean         @default(true) @map("is_active")
-  createdAt DateTime        @default(now()) @map("created_at")
-  updatedAt DateTime        @updatedAt @map("updated_at")
+  id           Int               @id @default(autoincrement())
+  name         String
+  unit         String
+  unitPrice    Decimal           @map("unit_price") @db.Decimal(12, 2)
+  frequency    UsageFrequency    @default(DAILY)
+  trackingMode UsageTrackingMode @default(MORNING_EVENING) @map("tracking_mode")
+  isActive     Boolean           @default(true) @map("is_active")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
 
   logs UsageLog[]
 

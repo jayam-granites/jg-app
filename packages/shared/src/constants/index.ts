@@ -19,6 +19,19 @@ export function isGraniteCategoryName(name: string | null | undefined): boolean 
   return normalized === 'granite' || normalized === 'granites'
 }
 
+/** True when the category itself or its parent category is Granite/Granites. */
+export function isGraniteCategory(
+  category:
+    | {
+        name?: string | null
+        parent?: { name?: string | null } | null
+      }
+    | null
+    | undefined,
+): boolean {
+  return isGraniteCategoryName(category?.name) || isGraniteCategoryName(category?.parent?.name)
+}
+
 export const LOOKUP_GROUPS = {
   CATEGORY_TYPE: 'CATEGORY_TYPE',
   EXPENSE_FREQUENCY: 'EXPENSE_FREQUENCY',

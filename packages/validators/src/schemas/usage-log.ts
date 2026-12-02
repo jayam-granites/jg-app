@@ -43,7 +43,13 @@ export const UsageFrequencySchema = enumType({
   MONTHLY: 'MONTHLY',
 })
 
+export const UsageTrackingModeSchema = enumType({
+  MORNING_EVENING: 'MORNING_EVENING',
+  TOTAL: 'TOTAL',
+})
+
 const frequency = UsageFrequencySchema
+const trackingMode = UsageTrackingModeSchema
 const date = pipe(string(), isoDate('Enter a valid date'))
 const entrySlot = enumType({
   MORNING: 'MORNING',
@@ -57,6 +63,7 @@ export const CreateUsageItemSchema = object({
   unit: itemUnit,
   unitPrice,
   frequency,
+  trackingMode: optional(trackingMode, 'MORNING_EVENING'),
 })
 
 export const UpdateUsageItemSchema = object({
@@ -64,6 +71,7 @@ export const UpdateUsageItemSchema = object({
   unit: optional(itemUnit),
   unitPrice: optional(unitPrice),
   frequency: optional(frequency),
+  trackingMode: optional(trackingMode),
   isActive: optional(boolean()),
 })
 
@@ -79,11 +87,13 @@ export const SaveUsageEntriesSchema = object({
 })
 
 export type UsageFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY'
+export type UsageTrackingMode = 'MORNING_EVENING' | 'TOTAL'
 export type CreateUsageItemFormData = {
   name: string
   unit: string
   unitPrice: number
   frequency: UsageFrequency
+  trackingMode: UsageTrackingMode
 }
 export type UpdateUsageItemFormData = Partial<CreateUsageItemFormData> & { isActive?: boolean }
 export type SaveUsageEntriesFormData = {

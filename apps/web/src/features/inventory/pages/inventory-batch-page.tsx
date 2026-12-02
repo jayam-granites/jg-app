@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useInventoryBatch, useCreateInventorySlabs, useDeleteInventorySlab, useUpdateInventorySlab } from '../hooks/use-inventory'
+import { formatProductVariantLabel } from '@/features/products/product-display'
 import { formatDate } from '@/lib/date'
 import { PageLoading } from '@/shared/components/page-loading'
 
@@ -219,7 +220,14 @@ export function InventoryBatchPage() {
         </Button>
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{batch.productVariant?.product?.name}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {batch.productVariant
+                ? formatProductVariantLabel(
+                    batch.productVariant.product?.name ?? '',
+                    batch.productVariant.attributes,
+                  )
+                : 'Inventory batch'}
+            </h1>
             <Badge variant="outline" className="rounded-full border px-2.5 py-0.5 text-xs font-medium">
               {batch.batchNo}
             </Badge>

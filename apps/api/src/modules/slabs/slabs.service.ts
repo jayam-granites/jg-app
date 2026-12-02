@@ -1,4 +1,4 @@
-import { isGraniteCategoryName } from '@jg-app/shared'
+import { isGraniteCategory } from '@jg-app/shared'
 import { ValidationError } from '#/lib/errors'
 import { prisma } from '#/lib/prisma'
 import { slabsRepository } from './slabs.repository'
@@ -30,12 +30,20 @@ export const slabsService = {
 
     const product = await prisma.product.findUnique({
       where: { id: data.productId },
-      select: { isActive: true, category: { select: { name: true } } },
+      select: {
+        isActive: true,
+        category: {
+          select: {
+            name: true,
+            parent: { select: { name: true } },
+          },
+        },
+      },
     })
     if (!product || !product.isActive) {
       throw new ValidationError('Select an active product')
     }
-    if (!isGraniteCategoryName(product.category?.name)) {
+    if (!isGraniteCategory(product.category)) {
       throw new ValidationError('Measurements only allow products in the Granites category')
     }
 

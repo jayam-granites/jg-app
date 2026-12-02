@@ -37,6 +37,7 @@ export type ProductVariantAttribute = {
 export type CategoryBrief = {
   id: number
   name: string
+  parent?: { id: number; name: string } | null
 }
 
 export type UnitBrief = {

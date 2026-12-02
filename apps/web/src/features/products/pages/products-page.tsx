@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import type { ProductVariantAttribute } from '@jg-app/shared'
 import { Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
@@ -12,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/providers/auth'
 import { ProductImportDialog } from '../components/product-import-dialog'
 import { useProducts, useDeleteProduct } from '../hooks/use-products'
-import { formatVariantDisplayName, type DisplayAttribute } from '../product-display'
+import { formatVariantDisplayName, toDisplayAttributes } from '../product-display'
 
 /** One row per variant; products without variants still get one plain row. */
 type ProductListRow = {
@@ -24,16 +23,6 @@ type ProductListRow = {
   isActive: boolean
   skuCode: string
   attributes: string
-}
-
-function toDisplayAttributes(attrs: ProductVariantAttribute[]): DisplayAttribute[] {
-  return (attrs ?? [])
-    .map((a) => ({
-      code: a.attribute?.code,
-      name: a.attribute?.name,
-      value: a.attributeValue?.value ?? '',
-    }))
-    .filter((a) => a.value.trim().length > 0)
 }
 
 function formatAttributes(attrs: any[]): string {

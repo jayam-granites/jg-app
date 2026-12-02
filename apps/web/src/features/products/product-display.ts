@@ -1,9 +1,23 @@
 /** Pure display helpers for product names in the product list table. */
+import type { ProductVariantAttribute } from '@jg-app/shared'
 
 export type DisplayAttribute = {
   code?: string | null
   name?: string | null
   value: string
+}
+
+/** Map the API variant attribute shape to the display shape used by the formatter. */
+export function toDisplayAttributes(
+  attributes: readonly ProductVariantAttribute[] | null | undefined,
+): DisplayAttribute[] {
+  return (attributes ?? [])
+    .map((attribute) => ({
+      code: attribute.attribute?.code,
+      name: attribute.attribute?.name,
+      value: attribute.attributeValue?.value ?? '',
+    }))
+    .filter((attribute) => attribute.value.trim().length > 0)
 }
 
 const TYPE_CODES = new Set(['TYPE', 'FINISH', 'TYPE_FINISH'])
@@ -83,4 +97,16 @@ export function formatVariantDisplayName(baseName: string, attributes: DisplayAt
     .filter(Boolean)
     .join(', ')
   return details ? `${title} (${details})` : title
+}
+
+/**
+ * Full display label for a variant: `Product name - Type (Size, Thickness, ...)`.
+ * Use this anywhere a variant is picked or listed so the label stays consistent
+ * with the products list.
+ */
+export function formatProductVariantLabel(
+  productName: string,
+  attributes: readonly ProductVariantAttribute[] | null | undefined,
+): string {
+  return formatVariantDisplayName(productName, toDisplayAttributes(attributes))
 }

@@ -4,9 +4,12 @@ import { ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useProducts } from '@/features/products/hooks/use-products'
+import {
+  ProductVariantCombobox,
+  type ProductVariantOption,
+} from '@/features/products/components/product-variant-combobox'
 import { useCreateInventoryBatch } from '../hooks/use-inventory'
 
 type SlabEntry = {
@@ -54,7 +57,7 @@ export function CreateInventoryPage() {
   const { data: productsRes } = useProducts()
   const createBatch = useCreateInventoryBatch()
 
-  const variants = useMemo(() => {
+  const variants: ProductVariantOption[] = useMemo(() => {
     const products = (productsRes as any)?.data ?? []
     return products.flatMap((p: any) =>
       (p.variants ?? []).map((v: any) => ({ ...v, product: p })),
@@ -205,19 +208,16 @@ export function CreateInventoryPage() {
           <h3 className="text-lg font-semibold">Batch Details</h3>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <div className="space-y-1 md:col-span-2">
-              <Label>Product Variant *</Label>
-              <Select value={productVariantId} onValueChange={setProductVariantId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select variant" />
-                </SelectTrigger>
-                <SelectContent>
-                  {variants.map((v: any) => (
-                    <SelectItem key={v.id} value={String(v.id)}>
-                      {v.product?.name} - {v.skuCode}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="inventory-product-variant">Product Variant *</Label>
+              <ProductVariantCombobox
+                id="inventory-product-variant"
+                variants={variants}
+                value={productVariantId}
+                onValueChange={setProductVariantId}
+              />
+              <p className="text-xs text-muted-foreground">
+                Search by product, variant attributes or SKU.
+              </p>
             </div>
             <div className="space-y-1">
               <Label>Batch No</Label>

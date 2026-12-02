@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { useCustomers, useCustomer, useCreateCustomer, useUpdateCustomer } from '@/features/customers/hooks/use-customers'
 import { useMeasurement } from '@/features/measurements/hooks/use-measurements'
 import { useProducts } from '@/features/products/hooks/use-products'
+import { formatProductVariantLabel } from '@/features/products/product-display'
 import { useTransportProviders, useCreateTransport } from '@/features/transport/hooks/use-transport'
 import { useCreateInvoice, useInvoiceNumbering } from '../hooks/use-invoices'
 import { nextInvoiceNumber, roundInvoiceSqft, type InvoiceNumberScope } from '@jg-app/shared'
@@ -121,6 +122,8 @@ export function CreateInvoicePage() {
   }, [numberingRes.data, invoiceType])
 
   const [addItemOpen, setAddItemOpen] = useState(false)
+  const [productPickerOpen, setProductPickerOpen] = useState(false)
+  const [productSearch, setProductSearch] = useState('')
   const [manualProductId, setManualProductId] = useState('')
   const [manualName, setManualName] = useState('')
   const [manualSlabs, setManualSlabs] = useState('')
@@ -131,6 +134,22 @@ export function CreateInvoicePage() {
     ? products.find((p: any) => p.id === Number(manualProductId))
     : undefined
   const manualUnits = variantUnits(manualProduct)
+  const manualProductLabel = manualProduct
+    ? formatProductVariantLabel(manualProduct.name ?? '', productVariant(manualProduct)?.attributes ?? [])
+    : ''
+
+  const filteredProducts = useMemo(() => {
+    const query = productSearch.trim().toLowerCase()
+    const options = products.map((product: any) => {
+      const variant = productVariant(product)
+      const label = formatProductVariantLabel(product?.name ?? '', variant?.attributes ?? [])
+      return { product, id: String(product.id), label }
+    })
+    if (!query) return options
+    return options.filter(({ product, label }) =>
+      `${label} ${product.name ?? ''} ${productVariant(product)?.skuCode ?? ''}`.toLowerCase().includes(query),
+    )
+  }, [products, productSearch])
 
   const [customerOpen, setCustomerOpen] = useState(false)
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false)
@@ -482,7 +501,7 @@ export function CreateInvoicePage() {
                     <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-0">
+                <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
                   <Command shouldFilter={false}>
                     <CommandInput
                       placeholder="Search customer..."
@@ -885,7 +904,7 @@ export function CreateInvoicePage() {
       </form>
 
       <Dialog open={addItemOpen} onOpenChange={setAddItemOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Add Product</DialogTitle>
             <DialogDescription>Pick an existing product or enter a custom product.</DialogDescription>
@@ -893,16 +912,66 @@ export function CreateInvoicePage() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label className="text-xs">Existing Product</Label>
-              <Select value={manualProductId} onValueChange={handleManualProductChange}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select product (optional)" />
-                </SelectTrigger>
-                <SelectContent>
-                  {products.map((product: any) => (
-                    <SelectItem key={product.id} value={String(product.id)}>{product.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Popover
+                open={productPickerOpen}
+                onOpenChange={(nextOpen) => {
+                  setProductPickerOpen(nextOpen)
+                  if (!nextOpen) setProductSearch('')
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={productPickerOpen}
+                    className={cn('w-full justify-between font-normal', !manualProduct && 'text-muted-foreground')}
+                    onClick={() => setProductSearch('')}
+                  >
+                    <span className="min-w-0 flex-1 text-left break-words">
+                      {manualProduct ? manualProductLabel : 'Search product (optional)'}
+                    </span>
+                    <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+                  <Command shouldFilter={false}>
+                    <CommandInput
+                      placeholder="Search product..."
+                      value={productSearch}
+                      onValueChange={setProductSearch}
+                    />
+                    <CommandList>
+                      {filteredProducts.length === 0 ? (
+                        <div className="py-6 text-center text-sm text-muted-foreground">No matching product.</div>
+                      ) : (
+                        <CommandGroup>
+                          {filteredProducts.map(({ product, id, label }) => (
+                            <CommandItem
+                              key={product.id}
+                              value={id}
+                              onSelect={() => {
+                                handleManualProductChange(id)
+                                setProductPickerOpen(false)
+                                setProductSearch('')
+                              }}
+                            >
+                              <Check
+                                className={cn(
+                                  'mr-2 size-4 shrink-0',
+                                  manualProductId === id ? 'opacity-100' : 'opacity-0',
+                                )}
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0 flex-1 whitespace-normal break-words">{label}</span>
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      )}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Product Name</Label>
@@ -930,7 +999,7 @@ export function CreateInvoicePage() {
               </div>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="mt-4">
             <Button type="button" variant="outline" onClick={() => setAddItemOpen(false)}>Cancel</Button>
             <Button type="button" onClick={addManualItem} disabled={!manualName.trim() || Number(manualSqft) <= 0}>
               Add Product

@@ -356,6 +356,7 @@ export function CategoriesPage() {
   }
 
   const isEditing = !!editingItem
+  const isProductCategory = type === 'PRODUCT'
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -367,7 +368,9 @@ export function CategoriesPage() {
       type: type as 'PRODUCT' | 'EXPENSE' | 'SERVICE' | 'PURCHASE',
       parentId: parsedParentId,
       isActive,
-      attributes: drafts.map(({ key: _key, ...attribute }) => attribute),
+      attributes: isProductCategory
+        ? drafts.map(({ key: _key, ...attribute }) => attribute)
+        : [],
     }
 
     const result = safeParse(CreateCategorySchema, payload)
@@ -464,6 +467,11 @@ export function CategoriesPage() {
                   onValueChange={(val: string) => {
                     setType(val)
                     setParentId('none')
+                    if (val !== 'PRODUCT') {
+                      setDrafts([])
+                      setPendingDelete(null)
+                      resetInlineForm()
+                    }
                   }}
                 >
                   {categoryTypeOptions.map((o) => (
@@ -512,193 +520,197 @@ export function CategoriesPage() {
                 <Label htmlFor="category-status" className="font-normal">Active</Label>
               </div>
 
-              <Separator />
+              {isProductCategory && (
+                <>
+                  <Separator />
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-semibold">Inherited Attributes</Label>
-                  <Badge variant="secondary" className="gap-1 rounded-full px-2 py-0.5 text-[10px]">
-                    <Lock className="size-3" /> Read-only
-                  </Badge>
-                </div>
-                {!inheritanceParentId ? (
-                  <p className="text-xs text-muted-foreground">
-                    Select a parent category to inherit its attributes.
-                  </p>
-                ) : inheritedAttributes.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    No attributes are mapped to the selected parent category.
-                  </p>
-                ) : (
-                  <ScrollArea className="max-h-40 rounded-md border">
-                    <div className="space-y-1.5 p-2">
-                      {inheritedAttributes.map((attribute) => (
-                        <div
-                          key={attribute.id}
-                          className="flex items-start gap-2 rounded-md border border-dashed px-2.5 py-2"
-                        >
-                          <Lock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-medium">{attribute.name}</span>
-                              <Badge variant="outline" className="font-mono text-[10px]">
-                                {attribute.code}
-                              </Badge>
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              Inherited from {attribute.sourceCategoryName}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-semibold">Inherited Attributes</Label>
+                      <Badge variant="secondary" className="gap-1 rounded-full px-2 py-0.5 text-[10px]">
+                        <Lock className="size-3" /> Read-only
+                      </Badge>
                     </div>
-                  </ScrollArea>
-                )}
-              </div>
-
-              <Separator />
-
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm font-semibold">Direct Attributes</Label>
-                  <span className="text-xs text-muted-foreground">
-                    {drafts.length} defined for this category
-                  </span>
-                </div>
-                {drafts.length === 0 ? (
-                  <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-                    No direct attributes yet. Add one below and it will be mapped to this category.
-                  </p>
-                ) : (
-                  <ScrollArea className="max-h-48 rounded-md border">
-                    <div className="space-y-1.5 p-2">
-                      {drafts.map((draft) => (
-                        <div
-                          key={draft.key}
-                          className="flex items-start gap-1.5 rounded-md bg-muted/40 px-2.5 py-2"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate text-sm font-medium">{draft.name}</span>
-                              <Badge variant="info" className="rounded-full px-2 py-0.5 font-mono text-[10px]">
-                                {draft.code}
-                              </Badge>
-                              {draft.isRequired && (
-                                <Badge variant="warning" className="rounded-full px-2 py-0.5 text-[10px]">
-                                  Required
-                                </Badge>
-                              )}
+                    {!inheritanceParentId ? (
+                      <p className="text-xs text-muted-foreground">
+                        Select a parent category to inherit its attributes.
+                      </p>
+                    ) : inheritedAttributes.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        No attributes are mapped to the selected parent category.
+                      </p>
+                    ) : (
+                      <ScrollArea className="max-h-40 rounded-md border">
+                        <div className="space-y-1.5 p-2">
+                          {inheritedAttributes.map((attribute) => (
+                            <div
+                              key={attribute.id}
+                              className="flex items-start gap-2 rounded-md border border-dashed px-2.5 py-2"
+                            >
+                              <Lock className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-medium">{attribute.name}</span>
+                                  <Badge variant="outline" className="font-mono text-[10px]">
+                                    {attribute.code}
+                                  </Badge>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  Inherited from {attribute.sourceCategoryName}
+                                </p>
+                              </div>
                             </div>
-                            <p className="truncate text-xs text-muted-foreground">
-                              {draft.values?.length ? draft.values.join(', ') : 'No values'}
-                            </p>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-7 text-muted-foreground hover:text-foreground"
-                            onClick={() => startEditDraft(draft)}
-                            aria-label={`Edit ${draft.name}`}
-                          >
-                            <Pencil className="size-3.5" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-7 text-muted-foreground hover:text-destructive"
-                            onClick={() => requestDeleteDraft(draft)}
-                            aria-label={`Delete ${draft.name}`}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                )}
-
-                <div
-                  ref={inlineEditorRef}
-                  className={cn(
-                    'space-y-3 rounded-lg border bg-muted/20 p-3',
-                    editingDraftKey && 'border-primary/40 ring-1 ring-primary/20',
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {editingDraftKey ? 'Edit attribute' : 'Add attribute'}
-                    </Label>
-                    {editingDraftKey && (
-                      <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={resetInlineForm}>
-                        <X className="mr-1 size-3" /> Cancel edit
-                      </Button>
+                      </ScrollArea>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="inline-attr-code" className="text-xs">Generated code</Label>
-                      <Input
-                        id="inline-attr-code"
-                        value={inlineCode}
-                        readOnly
-                        placeholder="Generated from name"
-                        className="font-mono uppercase bg-muted"
-                      />
+                  <Separator />
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-semibold">Direct Attributes</Label>
+                      <span className="text-xs text-muted-foreground">
+                        {drafts.length} defined for this category
+                      </span>
                     </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="inline-attr-name" className="text-xs">Name</Label>
-                      <Input
-                        id="inline-attr-name"
-                        value={attrName}
-                        onChange={(e) => setAttrName(e.target.value)}
-                        placeholder="e.g. Type"
-                      />
+                    {drafts.length === 0 ? (
+                      <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
+                        No direct attributes yet. Add one below and it will be mapped to this category.
+                      </p>
+                    ) : (
+                      <ScrollArea className="max-h-48 rounded-md border">
+                        <div className="space-y-1.5 p-2">
+                          {drafts.map((draft) => (
+                            <div
+                              key={draft.key}
+                              className="flex items-start gap-1.5 rounded-md bg-muted/40 px-2.5 py-2"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="truncate text-sm font-medium">{draft.name}</span>
+                                  <Badge variant="info" className="rounded-full px-2 py-0.5 font-mono text-[10px]">
+                                    {draft.code}
+                                  </Badge>
+                                  {draft.isRequired && (
+                                    <Badge variant="warning" className="rounded-full px-2 py-0.5 text-[10px]">
+                                      Required
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {draft.values?.length ? draft.values.join(', ') : 'No values'}
+                                </p>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-7 text-muted-foreground hover:text-foreground"
+                                onClick={() => startEditDraft(draft)}
+                                aria-label={`Edit ${draft.name}`}
+                              >
+                                <Pencil className="size-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-7 text-muted-foreground hover:text-destructive"
+                                onClick={() => requestDeleteDraft(draft)}
+                                aria-label={`Delete ${draft.name}`}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </ScrollArea>
+                    )}
+
+                    <div
+                      ref={inlineEditorRef}
+                      className={cn(
+                        'space-y-3 rounded-lg border bg-muted/20 p-3',
+                        editingDraftKey && 'border-primary/40 ring-1 ring-primary/20',
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {editingDraftKey ? 'Edit attribute' : 'Add attribute'}
+                        </Label>
+                        {editingDraftKey && (
+                          <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={resetInlineForm}>
+                            <X className="mr-1 size-3" /> Cancel edit
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <Label htmlFor="inline-attr-code" className="text-xs">Generated code</Label>
+                          <Input
+                            id="inline-attr-code"
+                            value={inlineCode}
+                            readOnly
+                            placeholder="Generated from name"
+                            className="font-mono uppercase bg-muted"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="inline-attr-name" className="text-xs">Name</Label>
+                          <Input
+                            id="inline-attr-name"
+                            value={attrName}
+                            onChange={(e) => setAttrName(e.target.value)}
+                            placeholder="e.g. Type"
+                          />
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Code is generated from the name; repeated names get _2, _3, etc.
+                      </p>
+
+                      <div className="space-y-1">
+                        <Label className="text-xs">Values</Label>
+                        <TagInput
+                          key={editingDraftKey ?? 'new'}
+                          value={attrValues}
+                          onChange={setAttrValues}
+                          placeholder="Type value and press Enter..."
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-4">
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id="inline-attr-required"
+                            checked={attrRequired}
+                            onCheckedChange={(checked) => setAttrRequired(checked === true)}
+                          />
+                          <Label htmlFor="inline-attr-required" className="text-xs font-normal">Required</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id="inline-attr-active"
+                            checked={attrActive}
+                            onCheckedChange={(checked) => setAttrActive(checked === true)}
+                          />
+                          <Label htmlFor="inline-attr-active" className="text-xs font-normal">Active</Label>
+                        </div>
+                      </div>
+
+                      {attrError && <p className="text-xs font-semibold text-destructive">{attrError}</p>}
+
+                      <Button type="button" variant="outline" size="sm" className="w-full" onClick={saveInlineAttribute}>
+                        <Plus className="mr-1 size-3.5" />
+                        {editingDraftKey ? 'Update attribute' : 'Add attribute to category'}
+                      </Button>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Code is generated from the name; repeated names get _2, _3, etc.
-                  </p>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs">Values</Label>
-                    <TagInput
-                      key={editingDraftKey ?? 'new'}
-                      value={attrValues}
-                      onChange={setAttrValues}
-                      placeholder="Type value and press Enter..."
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-4">
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id="inline-attr-required"
-                        checked={attrRequired}
-                        onCheckedChange={(checked) => setAttrRequired(checked === true)}
-                      />
-                      <Label htmlFor="inline-attr-required" className="text-xs font-normal">Required</Label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id="inline-attr-active"
-                        checked={attrActive}
-                        onCheckedChange={(checked) => setAttrActive(checked === true)}
-                      />
-                      <Label htmlFor="inline-attr-active" className="text-xs font-normal">Active</Label>
-                    </div>
-                  </div>
-
-                  {attrError && <p className="text-xs font-semibold text-destructive">{attrError}</p>}
-
-                  <Button type="button" variant="outline" size="sm" className="w-full" onClick={saveInlineAttribute}>
-                    <Plus className="mr-1 size-3.5" />
-                    {editingDraftKey ? 'Update attribute' : 'Add attribute to category'}
-                  </Button>
-                </div>
-              </div>
+                </>
+              )}
             </form>
           </div>
 

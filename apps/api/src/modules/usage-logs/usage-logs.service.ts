@@ -41,6 +41,7 @@ export const usageLogsService = {
         unit: data.unit.trim(),
         unitPrice: data.unitPrice,
         frequency: data.frequency,
+        trackingMode: data.trackingMode,
       },
     })
   },
@@ -56,6 +57,7 @@ export const usageLogsService = {
         ...(data.unit !== undefined && { unit: data.unit.trim() }),
         ...(data.unitPrice !== undefined && { unitPrice: data.unitPrice }),
         ...(data.frequency !== undefined && { frequency: data.frequency }),
+        ...(data.trackingMode !== undefined && { trackingMode: data.trackingMode }),
         ...(data.isActive !== undefined && { isActive: data.isActive }),
       },
     })
@@ -83,12 +85,17 @@ export const usageLogsService = {
         const item = itemsById.get(entry.itemId)
         if (!item) throw new ValidationError('An active usage item was not found')
 
-        const isDailySlot = entry.slot === 'MORNING' || entry.slot === 'EVENING'
-        if ((item.frequency === 'DAILY') !== isDailySlot) {
+        const isDaily = item.frequency === 'DAILY'
+        const usesMorningEvening = isDaily && item.trackingMode !== 'TOTAL'
+        const isMorningEveningSlot = entry.slot === 'MORNING' || entry.slot === 'EVENING'
+
+        if (usesMorningEvening ? !isMorningEveningSlot : entry.slot !== 'TOTAL') {
           throw new ValidationError(
-            item.frequency === 'DAILY'
-              ? 'Daily items require a morning or evening count'
-              : 'Weekly and monthly items require a period total',
+            usesMorningEvening
+              ? 'This daily item requires a morning or evening count'
+              : isDaily
+                ? 'This daily item requires a single daily total'
+                : 'Weekly and monthly items require a period total',
           )
         }
 

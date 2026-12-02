@@ -6,7 +6,13 @@ const productSelect = {
   id: true,
   name: true,
   categoryId: true,
-  category: { select: { id: true, name: true } },
+  category: {
+    select: {
+      id: true,
+      name: true,
+      parent: { select: { id: true, name: true } },
+    },
+  },
   description: true,
   hsnCode: true,
   lotNumber: true,

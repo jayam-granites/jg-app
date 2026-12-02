@@ -4,6 +4,7 @@ import { safeParse } from 'valibot'
 import {
   CreateUsageItemSchema,
   type UsageFrequency,
+  type UsageTrackingMode,
 } from '@jg-app/validators'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,17 @@ const frequencyLabels: Record<UsageFrequency, string> = {
 const slots = ['MORNING', 'EVENING', 'TOTAL'] as const
 type EntrySlot = (typeof slots)[number]
 
+/** Which count inputs an item uses. Weekly/monthly items always use one total. */
+function itemTrackedSlots(item: Pick<UsageItem, 'frequency' | 'trackingMode'>): EntrySlot[] {
+  if (item.frequency !== 'DAILY') return ['TOTAL']
+  return item.trackingMode === 'TOTAL' ? ['TOTAL'] : ['MORNING', 'EVENING']
+}
+
+function frequencySummary(item: UsageItem): string {
+  if (item.frequency !== 'DAILY') return frequencyLabels[item.frequency]
+  return item.trackingMode === 'TOTAL' ? 'Daily · single count' : 'Daily · morning & evening'
+}
+
 function getEntry(entries: UsageEntry[], itemId: number, slot: EntrySlot) {
   return entries.find((entry) => entry.itemId === itemId && entry.slot === slot)
 }
@@ -56,6 +68,7 @@ export function UsageLogsPanel() {
   const [unit, setUnit] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
   const [frequency, setFrequency] = useState<UsageFrequency>('DAILY')
+  const [trackingMode, setTrackingMode] = useState<UsageTrackingMode>('MORNING_EVENING')
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const { data: response, isLoading, isError, error } = useUsageLogs(date)
@@ -86,7 +99,7 @@ export function UsageLogsPanel() {
 
   const saveItem = async (item: UsageItem) => {
     setSaveError(null)
-    const itemSlots: EntrySlot[] = item.frequency === 'DAILY' ? ['MORNING', 'EVENING'] : ['TOTAL']
+    const itemSlots = itemTrackedSlots(item)
     const payload = {
       date,
       entries: itemSlots.map((slot) => ({
@@ -123,6 +136,7 @@ export function UsageLogsPanel() {
     setUnit(item?.unit ?? '')
     setUnitPrice(item ? String(Number(item.unitPrice)) : '')
     setFrequency(item?.frequency ?? 'DAILY')
+    setTrackingMode(item?.trackingMode ?? 'MORNING_EVENING')
     setFormErrors({})
     setFormError(null)
     setIsEditorOpen(true)
@@ -136,6 +150,7 @@ export function UsageLogsPanel() {
       setUnit('')
       setUnitPrice('')
       setFrequency('DAILY')
+      setTrackingMode('MORNING_EVENING')
       setFormErrors({})
       setFormError(null)
     }
@@ -151,6 +166,7 @@ export function UsageLogsPanel() {
       unit: unit.trim(),
       unitPrice: Number(unitPrice),
       frequency,
+      trackingMode,
     }
     const parsed = safeParse(CreateUsageItemSchema, data)
     if (!parsed.success) {
@@ -265,7 +281,7 @@ export function UsageLogsPanel() {
 
           <div className="grid gap-3 lg:grid-cols-2">
             {items.map((item) => {
-              const isDaily = item.frequency === 'DAILY'
+              const itemSlots = itemTrackedSlots(item)
               const savedAmount = periodAmount(item)
               const hasAnySavedCount = entries.some((entry) => entry.itemId === item.id)
 
@@ -277,7 +293,7 @@ export function UsageLogsPanel() {
                       <p className="mt-1 text-sm text-muted-foreground">
                         {formatAmount(Number(item.unitPrice))} / {item.unit}
                         <span className="mx-1.5" aria-hidden="true">·</span>
-                        {frequencyLabels[item.frequency]}
+                        {frequencySummary(item)}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -299,19 +315,23 @@ export function UsageLogsPanel() {
                   <CardContent className="flex flex-col gap-4">
                     {item.isActive ? (
                       <>
-                        <div className={cn('grid gap-3', isDaily && 'sm:grid-cols-2')}>
-                          {(isDaily ? ['MORNING', 'EVENING'] as const : ['TOTAL'] as const).map((slot) => {
+                        <div className={cn('grid gap-3', itemSlots.length > 1 && 'sm:grid-cols-2')}>
+                          {itemSlots.map((slot) => {
                             const key = entryKey(item.id, slot)
+                            const slotLabel =
+                              slot === 'MORNING'
+                                ? 'Morning count'
+                                : slot === 'EVENING'
+                                  ? 'Evening count'
+                                  : item.frequency === 'DAILY'
+                                    ? 'Daily total'
+                                    : item.frequency === 'WEEKLY'
+                                      ? 'This week · total so far'
+                                      : 'This month · total so far'
                             return (
                               <div key={slot} className="flex flex-col gap-1.5">
                                 <Label htmlFor={`usage-${key}`} className="text-xs font-medium text-muted-foreground">
-                                  {slot === 'MORNING'
-                                    ? 'Morning count'
-                                    : slot === 'EVENING'
-                                      ? 'Evening count'
-                                      : item.frequency === 'WEEKLY'
-                                        ? 'This week · total so far'
-                                        : 'This month · total so far'}
+                                  {slotLabel}
                                 </Label>
                                 <Input
                                   id={`usage-${key}`}
@@ -445,14 +465,34 @@ export function UsageLogsPanel() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    <SelectItem value="DAILY">Daily · morning and evening</SelectItem>
+                    <SelectItem value="DAILY">Daily · count each day</SelectItem>
                     <SelectItem value="WEEKLY">Weekly · running total</SelectItem>
                     <SelectItem value="MONTHLY">Monthly · running total</SelectItem>
                   </SelectGroup>
                 </SelectContent>
               </Select>
+              {frequency === 'DAILY' && (
+                <div className="mt-1 flex flex-col gap-2">
+                  <Label htmlFor="usage-item-tracking-mode">Daily count style</Label>
+                  <Select
+                    value={trackingMode}
+                    onValueChange={(value) => setTrackingMode(value as UsageTrackingMode)}
+                  >
+                    <SelectTrigger id="usage-item-tracking-mode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="MORNING_EVENING">Morning &amp; evening counts</SelectItem>
+                        <SelectItem value="TOTAL">Single daily count</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <p className="text-xs text-muted-foreground">
-                Weekly and monthly counts can be edited throughout the period.
+                Use a single daily count for bottles, cans or anything counted once a day. Weekly and
+                monthly counts can be edited throughout the period.
               </p>
             </div>
 
