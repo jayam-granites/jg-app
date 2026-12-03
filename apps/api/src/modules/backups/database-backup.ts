@@ -5,7 +5,7 @@ import { createPgClient } from './backup-runtime'
 /**
  * A runtime-independent logical backup. Data is selected as text and restored
  * through pg, so no pg_dump/pg_restore binaries are needed (useful when the API
- * runs on the host but PostgreSQL runs in Docker).
+ * runs against a local PostgreSQL instance).
  */
 export type BackupColumn = {
   name: string

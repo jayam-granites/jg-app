@@ -4,12 +4,12 @@ import { prisma } from '../src/lib/prisma'
 import { runSeed } from './seed'
 
 /**
- * One-time seed used by the Docker entrypoint.
+ * One-time seed for an empty database.
  *
- * `runSeed()` is idempotent, but re-applying the snapshot on every container
- * restart would reset values users have edited in the app. A marker row in
+ * `runSeed()` is idempotent, but re-applying the snapshot on every startup
+ * would reset values users have edited in the app. A marker row in
  * `seed_runs` makes this a real first-run-only operation. The Postgres advisory
- * lock serialises concurrent API containers so a fresh stack cannot seed twice.
+ * lock serialises overlapping runs so a fresh database cannot seed twice.
  */
 const SEED_NAME = 'default'
 const SEED_LOCK_KEY = 72345020261130

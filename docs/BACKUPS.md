@@ -1,6 +1,6 @@
 # Database backups
 
-Backups are uploaded to Google Drive from Settings → **Backup & Restore** in the web app. The long-running Bun API server (or Docker Compose API service) owns the `pg-boss` schedule; scheduled jobs do **not** run on Cloudflare Workers. Keep at least one persistent API instance running.
+Backups are uploaded to Google Drive from Settings → **Backup & Restore** in the web app. The long-running Bun API server owns the `pg-boss` schedule, so keep it running for scheduled backups.
 
 This uses your **normal Google account** (`jayamgranitestn39@gmail.com`) via OAuth 2.0 — no service account JSON is needed. The app uses PKCE, so an OAuth client **without a secret** (for example a Desktop app client) works.
 
@@ -13,11 +13,10 @@ This uses your **normal Google account** (`jayamgranitestn39@gmail.com`) via OAu
    - Request the scope `https://www.googleapis.com/auth/drive` (full Drive access, needed to write into your existing folder).
 3. Create an **OAuth 2.0 Client ID** (type **Desktop app** if you don't want to manage a secret) and register one of these redirect URIs:
    ```
-   http://localhost/api/oauth/drive/callback   # Web application client behind Docker/Caddy
-   http://localhost:3001/api/oauth/drive/callback   # Direct local API (no reverse proxy)
+   http://localhost:3001/api/oauth/drive/callback   # Web application client (default)
    http://localhost:3001                            # Desktop app client (loopback, no path)
    ```
-   For Docker/Caddy, register your public origin + `/api/oauth/drive/callback` (e.g. `https://your-domain/api/oauth/drive/callback`) and set `WEB_ORIGIN`/`BETTER_AUTH_URL` to that same origin. If you use the Desktop loopback option, set `BACKUP_OAUTH_REDIRECT_URI=http://localhost:3001` in the API environment and register that exact value in Google Cloud Console.
+   For a deployed server, register your public origin + `/api/oauth/drive/callback` (e.g. `https://your-domain/api/oauth/drive/callback`) and set `WEB_ORIGIN`/`BETTER_AUTH_URL` to that same origin. If you use the Desktop loopback option, set `BACKUP_OAUTH_REDIRECT_URI=http://localhost:3001` in the API environment and register that exact value in Google Cloud Console.
 4. Copy the **Client ID** into Settings → Backup & Restore, enter the folder ID or URL, and click **Connect Google Drive**. If you created a **Web application** client, also paste its **Client secret** (in Credentials → your client → Client secret); Google requires it for Web clients even though PKCE is used. Desktop app clients leave it blank. Sign in as `jayamgranitestn39@gmail.com` and approve the consent screen. The app then stores the refresh token encrypted and renews access tokens automatically.
 
 ## Server environment
@@ -30,7 +29,7 @@ This uses your **normal Google account** (`jayamgranitestn39@gmail.com`) via OAu
 | `BACKUP_TIMEZONE` | no | `Asia/Kolkata` | Time zone for filenames and the daily schedule |
 | `BACKUP_TEMP_DIR` | no | `/tmp/db-backups` | Scratch directory for dump files; always removed after each run |
 
-Backups use a JSON logical dump written by the API through `pg`, so **no `pg_dump`/`pg_restore` binaries are required** — this works when the API runs on the host while PostgreSQL runs in Docker. PKCE protects the code exchange, and the short-lived OAuth state cookie is encrypted with the same key. The dump contains table data only; schema changes are handled by Prisma migrations.
+Backups use a JSON logical dump written by the API through `pg`, so **no `pg_dump`/`pg_restore` binaries are required** — this works with a local PostgreSQL instance. PKCE protects the code exchange, and the short-lived OAuth state cookie is encrypted with the same key. The dump contains table data only; schema changes are handled by Prisma migrations.
 
 The OAuth client secret (if any) and refresh token are encrypted at rest and never returned by the API; only the connected email is shown. Losing `BACKUP_ENCRYPTION_KEY` makes stored credentials unrecoverable — reconnect with fresh credentials if that happens.
 

@@ -1,5 +1,0 @@
-# Public entry point. Bun listens only on 127.0.0.1:3001 (see apps/api/.env PORT).
-# Caddy proxies WebSockets by default with reverse_proxy.
-:80, http://jgapp.local, http://api.jgapp.local {
-	reverse_proxy 127.0.0.1:3001
-}

@@ -1,15 +1,28 @@
 .git
 .gitignore
-.vscode
-.agents
+.dockerignore
+.DS_Store
 **/.DS_Store
+
+# Dependencies and generated output
 **/node_modules
 **/dist
 **/.tanstack
-**/.wrangler
 **/*.tsbuildinfo
+
+# Local environment files (keep the tracked production web defaults)
 **/.env
 **/.env.*
+!apps/web/.env.production
+
+# Local/runtime data and tooling
 backup/*
-!backup/.gitkeep
-*.md
+docs/*
+logs/*
+coverage
+*.log
+.opencode
+.agents
+.vscode
+prodcuct list.csv
+skills-lock.json

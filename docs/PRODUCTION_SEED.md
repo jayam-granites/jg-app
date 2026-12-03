@@ -9,7 +9,7 @@ All master/production data is now committed and replayable on a fresh database.
 | `apps/api/prisma/seed-data.json` | The complete snapshot of current data (natural keys, no database ids or timestamps). |
 | `apps/api/prisma/seed-production.ts` | Replays the snapshot with idempotent upserts. |
 | `apps/api/prisma/seed.ts` | Entry point used by `prisma migrate reset` / `prisma db seed`. Also provisions admin credentials from env vars. |
-| `apps/api/prisma/seed-safe.ts` | First-run-only seeder used by the Docker entrypoint (marker + advisory lock). |
+| `apps/api/prisma/seed-safe.ts` | First-run-only seeder with a marker + advisory lock. |
 | `apps/api/prisma/migrations/20261130000000_add_seed_runs` | Creates the `seed_runs` marker table. |
 | `apps/api/prisma/export-seed-data.ts` | Refreshes `seed-data.json` from a known-good database. |
 
@@ -72,34 +72,25 @@ Category → attribute mapping captured in the snapshot:
    bun run --cwd apps/api prisma:seed
    ```
 
-Docker equivalent (copy `.env.docker.example` to `.env` and set the admin values
-before the first start; the entrypoint then migrates and seeds automatically):
-```sh
-cp .env.docker.example .env
-docker compose up -d --build
-```
-
 To replay only the snapshot (no admin credential seeding):
 ```sh
 bun run --cwd apps/api prisma:seed:production
 ```
 
-## Automatic first-time seed in Docker
+## First-time seed helper
 
-The API entrypoint runs `prisma migrate deploy` and then
-`bun run --cwd apps/api prisma:seed:safe`. That script:
+Run `bun run --cwd apps/api prisma:seed:safe` when you want to seed only an
+empty database. That script:
 
-- takes a Postgres advisory lock so concurrent API containers cannot seed at
-  the same time;
+- takes a Postgres advisory lock so overlapping runs cannot seed at the same
+  time;
 - checks the `seed_runs` table for the `default` marker;
 - if the marker is absent but the database already has categories/products
   (an older installation), records the marker without replaying the snapshot,
   so live edits are never overwritten by an upgrade;
 - runs the full seed (admins + snapshot) only when the database is empty, then
   writes the marker;
-- skips immediately on every later start, so edits made in the app are kept.
-
-Set `SEED_ON_STARTUP=false` in `.env` to skip automatic seeding entirely.
+- skips immediately on every later run, so edits made in the app are kept.
 
 ## Re-running the seeder
 
@@ -110,10 +101,10 @@ seeder twice does not duplicate data. Two deliberate safety choices:
 - Existing `accounts.currentBalance` values are **not** overwritten, so live money balances are preserved.
 - Existing `isActive` flags are preserved for units; other master rows are updated to match the snapshot.
 
-For a one-shot check that respects the marker, use `make docker-seed` (or
-`bun run --cwd apps/api prisma:seed:safe`). To intentionally re-apply the
+For a one-shot check that respects the marker, use
+`bun run --cwd apps/api prisma:seed:safe`. To intentionally re-apply the
 snapshot and reset admin passwords from the environment, use
-`make docker-seed-force`.
+`bun run --cwd apps/api prisma:seed`.
 
 If you want to intentionally reset balances or flags, do it explicitly through the app or a dedicated migration.
 
@@ -132,4 +123,3 @@ Review the diff before committing. The exporter strips ids/timestamps and resolv
 
 - Product prices, SKUs and variant attributes come from the snapshot, not from `prodcuct list.csv` or `seed-products.ts`. Those files remain as standalone utilities.
 - The standalone `prisma:seed:units` and `prisma:seed:products` scripts are unchanged and can still be used independently.
-- Cloudflare Workers cannot run the seeder; run it from Docker/local against the same Postgres instance before deploying the Workers.

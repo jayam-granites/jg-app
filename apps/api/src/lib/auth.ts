@@ -8,7 +8,7 @@ export const auth = betterAuth({
   appName: 'Jayam Granites',
   baseURL: env.betterAuthUrl,
   secret: env.betterAuthSecret,
-  trustedOrigins: env.webOrigins,
+  trustedOrigins: [env.webOrigin],
   database: prismaAdapter(prisma, { provider: 'postgresql' }),
   emailAndPassword: {
     enabled: true,

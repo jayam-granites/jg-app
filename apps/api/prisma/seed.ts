@@ -68,7 +68,7 @@ async function seedAdmin({ email, password, name, role }: AdminSeed) {
 /**
  * Full seed: admin credentials from the environment plus the committed
  * production snapshot. Every write is an idempotent upsert, but this re-applies
- * snapshot values, so prefer `seedOnce()` for automatic startup seeding.
+ * snapshot values, so prefer `seedOnce()` for first-run seeding.
  */
 export async function runSeed() {
   const admins = [

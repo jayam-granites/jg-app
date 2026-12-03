@@ -4,14 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./client": "./src/client.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",
     "dev": "bun run --watch src/server.ts",
     "start": "bun run src/server.ts",
-    "start:prod": "bun run src/prod-server.ts",
     "build": "true",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
@@ -24,15 +22,12 @@
     "prisma:seed:export": "bun run prisma/export-seed-data.ts > prisma/seed-data.json",
     "prisma:seed:production": "bun run prisma/seed-production.ts",
     "prisma:seed:units": "bun run prisma/seed-units.ts",
-    "prisma:seed:products": "bun run prisma/seed-products.ts",
-    "deploy": "wrangler deploy",
-    "tail": "wrangler tail"
+    "prisma:seed:products": "bun run prisma/seed-products.ts"
   },
   "dependencies": {
     "@hono/valibot-validator": "^0.5.3",
     "@jg-app/shared": "workspace:*",
     "@jg-app/validators": "workspace:*",
-    "@prisma/adapter-pg": "6.19.3",
     "@prisma/client": "^6.19.3",
     "@scalar/hono-api-reference": "^0.12.20",
     "better-auth": "^1.7.18",
@@ -53,7 +48,6 @@
     "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",
     "prisma": "^6.19.3",
-    "typescript": "^5.9.3",
-    "wrangler": "^4.166.0"
+    "typescript": "^5.9.3"
   }
 }

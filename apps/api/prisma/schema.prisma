@@ -1,8 +1,5 @@
 generator client {
-  provider   = "prisma-client-js"
-  // Client engine (no Rust binary) so the generated client runs on Cloudflare Workers.
-  // Requires a driver adapter - see src/lib/prisma.ts.
-  engineType = "client"
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -1605,7 +1602,7 @@ model Notification {
   @@map("notifications")
 }
 
-/// Marks the snapshot seed as applied so startup seeding only happens once.
+/// Marks the snapshot seed as applied so first-run seeding only happens once.
 model SeedRun {
   name        String   @id
   completedAt DateTime @default(now()) @map("completed_at")

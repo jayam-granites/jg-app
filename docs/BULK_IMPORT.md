@@ -69,7 +69,7 @@ Two `pg-boss` queues are used:
 - `products.bulk-import.validate`
 - `products.bulk-import.commit`
 
-Both use three retries with exponential backoff. Job state is persisted in the `product_import_jobs` table so the UI can poll progress independently of pg-boss internals. Background work is registered by the long-running Bun/Docker API process (`apps/api/src/server.ts`); Cloudflare Workers serve HTTP but do not run workers.
+Both use three retries with exponential backoff. Job state is persisted in the `product_import_jobs` table so the UI can poll progress independently of pg-boss internals. Background work is registered by the long-running Bun API process (`apps/api/src/server.ts`).
 
 Apply migrations before using the feature:
 

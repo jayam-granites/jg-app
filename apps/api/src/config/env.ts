@@ -9,13 +9,11 @@ const envSchema = object({
   BETTER_AUTH_SECRET: optional(string()),
   BETTER_AUTH_URL: optional(string()),
   WEB_ORIGIN: optional(string(), 'http://localhost:5173'),
-  // Comma-separated additional browser origins (e.g. http://jgapp.local, http://<LAN_IP>).
-  WEB_ORIGINS: optional(string()),
   EXPENSE_SCHEDULE_TIME_ZONE: optional(pipe(string(), minLength(1)), 'Asia/Kolkata'),
   WHATSAPP_API_URL: optional(string()),
   WHATSAPP_API_KEY: optional(string()),
   WHATSAPP_SESSION_ID: optional(string()),
-  // Empty strings are treated as unset; Compose passes an empty value by default.
+  // Empty strings are treated as unset.
   BACKUP_ENCRYPTION_KEY: optional(string()),
   BACKUP_OAUTH_REDIRECT_URI: optional(string()),
   BACKUP_ENV_LABEL: optional(string(), 'prod'),
@@ -46,10 +44,6 @@ function validateEnv() {
   const whatsappValues = [whatsappApiUrl, whatsappApiKey, whatsappSessionId]
   const whatsappConfigured = whatsappValues.every(Boolean)
   const backupEncryptionKey = result.BACKUP_ENCRYPTION_KEY?.trim()
-  const extraWebOrigins = result.WEB_ORIGINS?.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean) ?? []
-  const webOrigins = [...new Set([result.WEB_ORIGIN, ...extraWebOrigins])]
   if (backupEncryptionKey && !/^[a-fA-F0-9]{64}$/.test(backupEncryptionKey)) {
     throw new Error('BACKUP_ENCRYPTION_KEY must be 64 hex characters (32 bytes)')
   }
@@ -75,7 +69,6 @@ function validateEnv() {
     betterAuthSecret: result.BETTER_AUTH_SECRET,
     betterAuthUrl: result.BETTER_AUTH_URL ?? `http://localhost:${port}`,
     webOrigin: result.WEB_ORIGIN,
-    webOrigins,
     expenseScheduleTimeZone: result.EXPENSE_SCHEDULE_TIME_ZONE,
     backupEncryptionKey,
     backupOAuthRedirectUri: result.BACKUP_OAUTH_REDIRECT_URI?.trim() || undefined,
