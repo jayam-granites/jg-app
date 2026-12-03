@@ -36,6 +36,9 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-DaKsB6u-OTfTBLtBlGqta46zqVM8NbnQeCoMVn_5BPY}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3001}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3001}
+      # Comma-separated browser origins allowed by Better Auth's CSRF check.
+      # The wildcard covers devices on a typical 192.168.x.x home/office network.
+      BETTER_AUTH_TRUSTED_ORIGINS: "${BETTER_AUTH_TRUSTED_ORIGINS:-http://localhost:3001,http://127.0.0.1:3001,http://192.168.*.*:3001}"
       EXPENSE_SCHEDULE_TIME_ZONE: ${EXPENSE_SCHEDULE_TIME_ZONE:-Asia/Kolkata}
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-f9d5f0223e48ebad770c34df96f10483ec5f49dc938d056871cc07941c49be09}
       BACKUP_OAUTH_REDIRECT_URI: ${BACKUP_OAUTH_REDIRECT_URI:-}

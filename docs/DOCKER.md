@@ -62,6 +62,40 @@ There is no separate web container or reverse proxy. `apps/api/src/server.ts` se
 
 The API health endpoint is available at <http://localhost:3001/api/health>.
 
+### Access from another device on Wi-Fi
+
+The app listens on `0.0.0.0`, but Better Auth rejects login requests from origins
+it does not trust. Find the server's LAN address, then use it in the browser:
+
+- macOS: `ipconfig getifaddr en0`
+- Linux: `hostname -I`
+- Windows: `ipconfig`
+
+For example, open `http://192.168.1.5:3001`.
+
+The Compose defaults already allow `http://192.168.*.*:3001`. For a different
+network range or a fixed address, set this in `.env`:
+
+```env
+BETTER_AUTH_TRUSTED_ORIGINS=http://192.168.1.5:3001,http://localhost:3001
+```
+
+A matching wildcard is also accepted by Better Auth:
+
+```env
+BETTER_AUTH_TRUSTED_ORIGINS=http://192.168.*.*:3001
+```
+
+Apply environment changes by recreating the app container; rebuilding is not
+required:
+
+```sh
+docker compose up -d --force-recreate app
+```
+
+If Google Drive OAuth is used from the LAN address, set `BETTER_AUTH_URL` to that
+same browser-facing address so the OAuth callback returns to the correct host.
+
 ## Services
 
 | Service | Image | Purpose |
@@ -127,6 +161,7 @@ The full list of options is in `.env.docker.example`. Important values:
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Database credentials. |
 | `BETTER_AUTH_SECRET` | Auth signing secret. Use a random 32+ character value. |
 | `BETTER_AUTH_URL` / `WEB_ORIGIN` | Browser-facing application origin. |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Comma-separated extra origins allowed to use auth, for example `http://192.168.1.5:3001` or `http://192.168.*.*:3001` for LAN devices. |
 | `BACKUP_ENCRYPTION_KEY` | 64-character hex key for Google Drive backup credentials. |
 | `SEED_ON_STARTUP` | Enable first-run seeding. Default: `true`. |
 | `SEED_SUPER_ADMIN_*` / `SEED_ADMIN_*` | Optional initial admin accounts. |
