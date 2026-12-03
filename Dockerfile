@@ -49,12 +49,13 @@ WORKDIR /app
 # client, source, and apps/web/dist. Copying it keeps the runtime identical to
 # the tested build output.
 COPY --from=build /app ./
-COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
-    && mkdir -p /app/backup
+RUN mkdir -p /app/backup
 
 ENV NODE_ENV=production
 EXPOSE 3001
 
-ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+# Keep the startup logic inline so no host script or generated file can be
+# missing (including Windows/WSL CRLF issues and limited remote build contexts).
+# The trailing "--" supplies $0 for sh -c; CMD becomes "$@" and is exec'd.
+ENTRYPOINT ["/bin/sh", "-c", "set -eu; echo '[entrypoint] Applying database migrations...'; bun run --cwd /app/apps/api prisma migrate deploy; case \"${SEED_ON_STARTUP:-true}\" in 1|true|TRUE|yes|YES|on|ON) echo '[entrypoint] Checking first-time seed...'; bun run --cwd /app/apps/api prisma:seed:safe ;; *) echo \"[entrypoint] First-time seed disabled (SEED_ON_STARTUP=${SEED_ON_STARTUP}).\" ;; esac; exec \"$@\"", "--"]
 CMD ["bun", "run", "--cwd", "apps/api", "start"]

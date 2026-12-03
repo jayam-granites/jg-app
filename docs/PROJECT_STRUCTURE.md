@@ -34,7 +34,7 @@ jg-app/
 │   └── validators/             # Shared validation schemas
 ├── docs/                       # Project and operational documentation
 ├── scripts/
-│   └── docker-entrypoint.sh    # Migrates and seeds before starting the container
+│   └── docker-entrypoint.sh    # Local reference only; the image uses an inline ENTRYPOINT
 ├── backup/                     # Local database backup output
 ├── Dockerfile                  # Production image for the combined API + web server
 ├── docker-compose.yml          # App and PostgreSQL services

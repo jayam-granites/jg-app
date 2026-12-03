@@ -1,0 +1,3 @@
+# Keep text files LF on every platform. Windows checkouts with CRLF break
+# shell scripts inside Linux containers (`bad interpreter` / `not found`).
+* text=auto eol=lf

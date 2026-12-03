@@ -157,3 +157,5 @@ The image build runs the workspace package builds, Prisma generation, and `vite 
 ```sh
 bun run typecheck
 ```
+
+The image does not use a host `.sh` file or a generated entrypoint file. Its startup logic is inline in `ENTRYPOINT`, so the same `Dockerfile` works from macOS, Windows/WSL, and remote build contexts such as Kiri. `.gitattributes` also keeps repository text files LF on Windows checkouts. Make sure Kiri rebuilds the image from this Dockerfile rather than reusing an older cached image.
