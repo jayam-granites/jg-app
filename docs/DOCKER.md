@@ -140,7 +140,7 @@ docker compose logs -f app
 # Stop containers
 docker compose down
 
-# Stop and remove database data (destructive)
+# Stop and remove database and local backup data (destructive)
 docker compose down -v
 
 # Run a command inside the app container
@@ -163,6 +163,7 @@ The full list of options is in `.env.docker.example`. Important values:
 | `BETTER_AUTH_URL` / `WEB_ORIGIN` | Browser-facing application origin. |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Comma-separated extra origins allowed to use auth, for example `http://192.168.1.5:3001` or `http://192.168.*.*:3001` for LAN devices. |
 | `BACKUP_ENCRYPTION_KEY` | 64-character hex key for Google Drive backup credentials. |
+| `BACKUP_LOCAL_DIR` | Local backup directory. Docker Compose stores files in the persistent `local-backup-data` volume at `/app/backups`. |
 | `SEED_ON_STARTUP` | Enable first-run seeding. Default: `true`. |
 | `SEED_SUPER_ADMIN_*` / `SEED_ADMIN_*` | Optional initial admin accounts. |
 
@@ -170,7 +171,7 @@ If you change `APP_PORT`, update `BETTER_AUTH_URL` and `WEB_ORIGIN` to match the
 
 ## Backups
 
-The `backup-data` volume is mounted at `/app/backup` and used as the temporary staging directory for Google Drive backups. The database itself is persisted in the `db-data` volume.
+The `backup-data` volume is mounted at `/app/backup` for temporary staging. The `local-backup-data` volume is mounted at `/app/backups` and stores backups whenever Google Drive is not connected. The database itself is persisted in the `db-data` volume.
 
 Backups are configured from **Settings → Backup & Restore** in the web app. See `docs/BACKUPS.md` for Google OAuth setup.
 

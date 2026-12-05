@@ -3,6 +3,7 @@ import {
   Building2,
   Contact,
   DatabaseBackup,
+  Download,
   FileCheck2,
   Hash,
   Landmark,
@@ -97,11 +98,12 @@ const emptyBackupDraft: BackupDraft = {
   folderId: '',
   clientId: '',
   clientSecret: '',
-  scheduleCron: '0 2 * * *',
+  scheduleCron: '0 11,18 * * *',
   retentionDays: 30,
 }
 
 const cronPresets = [
+  { value: '0 11,18 * * *', label: 'Every day at 11:00 AM and 6:00 PM' },
   { value: '0 2 * * *', label: 'Every day at 02:00' },
   { value: '0 0 * * *', label: 'Every day at 00:00' },
   { value: '30 3 * * *', label: 'Every day at 03:30' },
@@ -260,6 +262,7 @@ export function SettingsPage() {
   const [whatsappMessage, setWhatsappMessage] = useState('')
   const [showWhatsappApiKey, setShowWhatsappApiKey] = useState(false)
   const [backupDraft, setBackupDraft] = useState<BackupDraft>(emptyBackupDraft)
+  const [backupCronPreset, setBackupCronPreset] = useState<string>(emptyBackupDraft.scheduleCron)
   const [backupError, setBackupError] = useState('')
   const [backupMessage, setBackupMessage] = useState('')
   const [showClientSecret, setShowClientSecret] = useState(false)
@@ -286,9 +289,6 @@ export function SettingsPage() {
   const configurations = configurationQuery.data?.data ?? []
   const savedBackup = backupQuery.data?.data
   const backupHistory = backupHistoryQuery.data?.data ?? []
-  const backupCronPreset = cronPresets.some((preset) => preset.value === backupDraft.scheduleCron)
-    ? backupDraft.scheduleCron
-    : 'custom'
   const savedWhatsapp = whatsappQuery.data?.data
   const whatsappConfigured = savedWhatsapp ? isWhatsAppConfigured(savedWhatsapp) : false
   const setWhatsappField = (field: keyof WhatsAppSettings, value: string) => {
@@ -335,6 +335,11 @@ export function SettingsPage() {
   useEffect(() => {
     const settings = backupQuery.data?.data
     if (!settings) return
+    setBackupCronPreset(
+      cronPresets.some((preset) => preset.value !== 'custom' && preset.value === settings.scheduleCron)
+        ? settings.scheduleCron
+        : 'custom',
+    )
     setBackupDraft((current) => ({
       isEnabled: settings.isEnabled,
       folderId: current.folderId || settings.folderId,
@@ -425,7 +430,7 @@ export function SettingsPage() {
     saveBackup.mutate(payload, {
       onSuccess: () => {
         setBackupDraft((current) => ({ ...current, clientId: '', clientSecret: '' }))
-        setBackupMessage('Backup settings saved. The daily schedule has been updated.')
+        setBackupMessage('Backup settings saved. The backup schedule has been updated.')
       },
       onError: (error) => setBackupError(error.message),
     })
@@ -448,9 +453,13 @@ export function SettingsPage() {
     setBackupError('')
     setBackupMessage('')
     disconnectBackup.mutate(undefined, {
-      onSuccess: () => {
-        setBackupDraft((current) => ({ ...current, isEnabled: false }))
-        setBackupMessage('Google Drive disconnected.')
+      onSuccess: (result) => {
+        setBackupDraft((current) => ({ ...current, isEnabled: result.data.isEnabled }))
+        setBackupMessage(
+          result.data.isEnabled
+            ? 'Google Drive disconnected. Scheduled backups will continue locally.'
+            : 'Google Drive disconnected.',
+        )
       },
       onError: (error) => setBackupError(error.message),
     })
@@ -878,13 +887,13 @@ export function SettingsPage() {
           <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
               <div>
-                <h3 className="font-semibold">Google Drive backups</h3>
+                <h3 className="font-semibold">Database backups</h3>
                 <p className="text-sm text-muted-foreground">
                   {savedBackup?.isConnected
                     ? `Connected as ${savedBackup.connectedEmail ?? 'your Google account'} · folder ${savedBackup.folderId || 'not set'}`
                     : savedBackup?.hasClientConfig
-                      ? 'OAuth client saved. Click Connect Google Drive to authorize your account.'
-                      : 'Add your Google OAuth Client ID/secret and a Drive folder ID to get started.'}
+                      ? 'Google Drive is not connected. Backups will be stored locally until you connect it.'
+                      : 'Google Drive is not connected. Backups will be stored locally in the app backups folder.'}
                   {savedBackup?.lastBackupAt ? ` Last backup ${new Date(savedBackup.lastBackupAt).toLocaleString()}.` : ''}
                 </p>
               </div>
@@ -899,19 +908,26 @@ export function SettingsPage() {
             </div>
 
             <form className="flex flex-col gap-5 rounded-lg border p-4" onSubmit={handleBackupSave}>
-              <div className="flex items-center gap-2">
+              <div className="flex items-start gap-2">
                 <Checkbox
                   id="backup-enabled"
+                  aria-describedby="backup-schedule-default"
                   checked={backupDraft.isEnabled}
                   onCheckedChange={(checked) => setBackupField('isEnabled', checked === true)}
                 />
-                <Label htmlFor="backup-enabled">Enable automated daily backup</Label>
+                <div>
+                  <Label htmlFor="backup-enabled">Enable automated backups</Label>
+                  <p id="backup-schedule-default" className="text-sm text-muted-foreground">
+                    The default schedule runs daily at 11:00 AM and 6:00 PM. Backups are stored locally
+                    when Google Drive is not connected.
+                  </p>
+                </div>
               </div>
               <div className="grid gap-5 md:grid-cols-2">
                 <Field
                   label="Google Drive folder ID"
                   htmlFor="backup-folder-id"
-                  description="Paste a folder ID or a shared Drive folder URL."
+                  description="Required only when connecting Google Drive; local backups do not need it."
                 >
                   <Input
                     id="backup-folder-id"
@@ -935,6 +951,7 @@ export function SettingsPage() {
                   <Select
                     value={backupCronPreset}
                     onValueChange={(value) => {
+                      setBackupCronPreset(value)
                       if (value !== 'custom') setBackupField('scheduleCron', value)
                     }}
                   >
@@ -953,13 +970,13 @@ export function SettingsPage() {
                     <Input
                       id="backup-cron-custom"
                       className="font-mono"
-                      placeholder="0 2 * * *"
+                      placeholder="0 11,18 * * *"
                       value={backupDraft.scheduleCron}
                       onChange={(event) => setBackupField('scheduleCron', event.target.value)}
                     />
                   </Field>
                 )}
-                <Field label="Retention days" htmlFor="backup-retention" description="Expired uploads are removed from Drive and history.">
+                <Field label="Retention days" htmlFor="backup-retention" description="Expired backup files are removed from storage and history.">
                   <Input
                     id="backup-retention"
                     type="number"
@@ -1066,9 +1083,11 @@ export function SettingsPage() {
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
                 <div>
                   <CardTitle>Backup history</CardTitle>
-                  <CardDescription>Uploads stored in Google Drive and available restore points.</CardDescription>
+                  <CardDescription>
+                    Backups are stored in Google Drive when connected, or in the app backups folder otherwise.
+                  </CardDescription>
                 </div>
-                <Button type="button" size="sm" disabled={runBackup.isPending || !savedBackup?.isConnected} onClick={handleRunBackup}>
+                <Button type="button" size="sm" disabled={runBackup.isPending} onClick={handleRunBackup}>
                   {runBackup.isPending ? 'Creating backup…' : 'Backup Now'}
                 </Button>
               </CardHeader>
@@ -1082,6 +1101,7 @@ export function SettingsPage() {
                         <TableRow>
                           <TableHead>File</TableHead>
                           <TableHead>Trigger</TableHead>
+                          <TableHead>Storage</TableHead>
                           <TableHead>Size</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead>Created</TableHead>
@@ -1093,6 +1113,13 @@ export function SettingsPage() {
                           <TableRow key={entry.id}>
                             <TableCell className="max-w-64 truncate font-mono text-xs">{entry.fileName}</TableCell>
                             <TableCell>{entry.triggerType.replace('_', ' ')}</TableCell>
+                            <TableCell>
+                              {entry.storageDestination === 'LOCAL'
+                                ? 'Local'
+                                : entry.storageDestination === 'GOOGLE_DRIVE'
+                                  ? 'Google Drive'
+                                  : '—'}
+                            </TableCell>
                             <TableCell>{formatBackupBytes(entry.fileSize)}</TableCell>
                             <TableCell>
                               <Badge variant={entry.status === 'SUCCESS' ? 'success' : entry.status === 'FAILED' ? 'destructive' : 'secondary'}>
@@ -1103,12 +1130,26 @@ export function SettingsPage() {
                               {new Date(entry.createdAt).toLocaleString()}
                             </TableCell>
                             <TableCell>
-                              <div className="flex justify-end">
+                              <div className="flex justify-end gap-2">
+                                {entry.storageDestination === 'LOCAL' && entry.status === 'SUCCESS' && (
+                                  <Button asChild type="button" variant="outline" size="sm">
+                                    <a
+                                      href={`/api/settings/backup/${encodeURIComponent(entry.id)}/download`}
+                                      download={entry.fileName}
+                                    >
+                                      <Download data-icon="inline-start" />
+                                      Download
+                                    </a>
+                                  </Button>
+                                )}
                                 <Button
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  disabled={entry.status !== 'SUCCESS' || !savedBackup?.isConnected}
+                                  disabled={
+                                    entry.status !== 'SUCCESS' ||
+                                    (entry.storageDestination === 'GOOGLE_DRIVE' && !savedBackup?.isConnected)
+                                  }
                                   onClick={() => {
                                     setRestoreTarget(entry)
                                     setRestoreConfirmText('')

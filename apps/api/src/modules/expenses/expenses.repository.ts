@@ -10,6 +10,15 @@ export const expensesRepository = {
         expenseSchedule: {
           select: { id: true, title: true },
         },
+        invoice: {
+          select: { id: true, invoiceNumber: true },
+        },
+        supplier: {
+          select: { id: true, name: true, mobile: true },
+        },
+        transportProvider: {
+          select: { id: true, name: true, mobile: true },
+        },
       },
       orderBy: { expenseDate: 'desc' },
     })
@@ -24,6 +33,15 @@ export const expensesRepository = {
         },
         expenseSchedule: {
           select: { id: true, title: true },
+        },
+        invoice: {
+          select: { id: true, invoiceNumber: true },
+        },
+        supplier: {
+          select: { id: true, name: true, mobile: true },
+        },
+        transportProvider: {
+          select: { id: true, name: true, mobile: true },
         },
       },
     })

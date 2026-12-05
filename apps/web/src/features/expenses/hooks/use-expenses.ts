@@ -26,8 +26,12 @@ export function useExpenses() {
           isPaid: boolean
           paidDate: string | null
           isActive: boolean
+          invoiceId: number | null
           category: { id: number; name: string }
           expenseSchedule: { id: number; title: string } | null
+          invoice: { id: number; invoiceNumber: string } | null
+          supplier: { id: number; name: string; mobile: string | null } | null
+          transportProvider: { id: number; name: string; mobile: string | null } | null
         }[]
       }>,
   })

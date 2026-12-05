@@ -40,9 +40,11 @@ type ExpenseRow = {
   expenseNumber: string
   expenseDate: string
   categoryName: string
+  payee: string | null
   amount: number
   paymentMode: string | null
   remarks: string | null
+  invoiceId: number | null
   isPaid: boolean
   isActive: boolean
 }
@@ -197,9 +199,11 @@ export function ExpensesPage() {
         expenseNumber: e.expenseNumber,
         expenseDate: e.expenseDate,
         categoryName: e.category.name,
+        payee: e.transportProvider?.name ?? e.supplier?.name ?? null,
         amount: Number(e.amount),
         paymentMode: e.paymentMode,
         remarks: e.remarks ?? null,
+        invoiceId: e.invoiceId,
         isPaid: e.isPaid,
         isActive: e.isActive,
       }))
@@ -255,6 +259,7 @@ export function ExpensesPage() {
   }
 
   const openExpense = (item: ExpenseRow) => {
+    if (item.invoiceId != null) return
     const expense = expenses.find((e) => e.id === item.id)
     if (!expense) return
     setEditingItem(item)
@@ -296,9 +301,10 @@ export function ExpensesPage() {
         },
       },
       {
-        label: 'Delete',
+        label: (item) => (item.invoiceId != null ? 'Managed by invoice' : 'Delete'),
         icon: Trash2,
         variant: 'destructive',
+        disabled: (item) => item.invoiceId != null,
         onClick: (item) => {
           if (!confirm('Delete this expense?')) return
           deleteExpense.mutate(item.id, {
@@ -331,6 +337,11 @@ export function ExpensesPage() {
         accessorKey: 'categoryName',
         header: 'Category',
         cell: ({ getValue }) => <span className="text-sm">{getValue() as string}</span>,
+      },
+      {
+        accessorKey: 'payee',
+        header: 'Payee',
+        cell: ({ getValue }) => <span className="text-sm">{(getValue() as string | null) ?? '-'}</span>,
       },
       {
         accessorKey: 'amount',
@@ -545,7 +556,9 @@ export function ExpensesPage() {
           formatMonth(row.expenseDate)
         }
         rowActions={rowActions}
-        onRowClick={openExpense}
+        onRowClick={(item) => {
+          if (item.invoiceId == null) openExpense(item)
+        }}
         isLoading={isLoading}
         toolbarChildren={
           <div className="flex flex-wrap items-center gap-2">

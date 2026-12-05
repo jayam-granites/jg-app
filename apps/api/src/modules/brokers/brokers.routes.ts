@@ -24,3 +24,8 @@ export const brokersRoutes = new Hono()
     const broker = await brokersService.update(id, data)
     return c.json({ data: broker })
   })
+  .delete('/:id', async (c) => {
+    const id = Number(c.req.param('id'))
+    const broker = await brokersService.delete(id)
+    return c.json({ data: broker })
+  })

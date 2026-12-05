@@ -23,6 +23,7 @@ describe('normalizeFolderId', () => {
 describe('normalizeCron', () => {
   it('accepts five-field expressions and rejects invalid ones', () => {
     expect(normalizeCron(' 0 2 * * * ')).toBe('0 2 * * *')
+    expect(normalizeCron('0 11,18 * * *')).toBe('0 11,18 * * *')
     expect(() => normalizeCron('0 2 * *')).toThrow('cron expression')
     expect(() => normalizeCron('0 2 * * MON-FRI')).toThrow('cron expression')
   })

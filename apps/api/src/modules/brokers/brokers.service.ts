@@ -43,4 +43,10 @@ export const brokersService = {
       ...(data.name !== undefined ? { name: capitalizeName(data.name) } : {}),
     })
   },
+
+  async delete(id: number) {
+    const existing = await brokersRepository.findById(id)
+    if (!existing) throw new ValidationError('Broker not found')
+    return brokersRepository.update(id, { isActive: false })
+  },
 }

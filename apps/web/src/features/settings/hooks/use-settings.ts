@@ -192,6 +192,7 @@ export type BackupHistoryEntry = {
   id: string
   fileName: string
   driveFileId: string
+  storageDestination: 'GOOGLE_DRIVE' | 'LOCAL' | null
   fileSize: number
   triggerType: BackupTriggerType
   status: BackupStatus

@@ -28,8 +28,9 @@ export function DataTableRowActions<TData>({
             variant="ghost"
             size="icon"
             className="size-8 rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted/60"
+            aria-label="Open row actions"
           >
-            <MoreHorizontal className="size-4" />
+            <MoreHorizontal className="size-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40 rounded-md">

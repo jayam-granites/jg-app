@@ -70,3 +70,28 @@ export function useUpdateTransport() {
     },
   })
 }
+
+export function useDeleteTransport() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const response = await api.api.transport[':id'].$delete({ param: { id: String(id) } })
+      if (!response.ok) {
+        let message = 'Failed to delete transport provider'
+        try {
+          const errorData = await response.json()
+          message = errorData.error?.message || message
+        } catch {
+          const text = await response.text().catch(() => '')
+          if (text) message = text
+        }
+        throw new Error(message)
+      }
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transport'] })
+    },
+  })
+}

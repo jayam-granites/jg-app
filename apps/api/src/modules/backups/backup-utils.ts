@@ -21,7 +21,7 @@ export function normalizeCron(value: string): string {
   const cron = value.trim()
   const fields = cron.split(/\s+/)
   if (fields.length !== 5 || fields.some((field) => !/^[\d*,/-]+$/.test(field))) {
-    throw new ValidationError('Schedule must be a 5-field cron expression, for example "0 2 * * *"')
+    throw new ValidationError('Schedule must be a 5-field cron expression, for example "0 11,18 * * *"')
   }
   return cron
 }

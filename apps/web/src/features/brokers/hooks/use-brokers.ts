@@ -81,3 +81,28 @@ export function useUpdateBroker() {
     },
   })
 }
+
+export function useDeleteBroker() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const response = await api.api.brokers[':id'].$delete({ param: { id: String(id) } })
+      if (!response.ok) {
+        let message = 'Failed to delete broker'
+        try {
+          const errorData = await response.json()
+          message = errorData.error?.message || message
+        } catch {
+          const text = await response.text().catch(() => '')
+          if (text) message = text
+        }
+        throw new Error(message)
+      }
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['brokers'] })
+    },
+  })
+}

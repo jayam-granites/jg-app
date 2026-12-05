@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Loader2 } from 'lucide-react'
+import { Plus, Loader2, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { useBrokers, useCreateBroker, useUpdateBroker } from '../hooks/use-brokers'
+import { useBrokers, useCreateBroker, useUpdateBroker, useDeleteBroker } from '../hooks/use-brokers'
 import { safeParse } from 'valibot'
 import { CreateBrokerSchema } from '@jg-app/validators'
 import { cn } from '@/lib/utils'
@@ -28,6 +28,7 @@ export function BrokersPage() {
   const { data: brokersRes, isLoading } = useBrokers()
   const createBroker = useCreateBroker()
   const updateBroker = useUpdateBroker()
+  const deleteBroker = useDeleteBroker()
 
   const brokers = brokersRes?.data ?? []
 
@@ -68,8 +69,22 @@ export function BrokersPage() {
           setIsOpen(true)
         },
       },
+      {
+        label: 'Delete',
+        icon: Trash2,
+        variant: 'destructive',
+        disabled: (item) => !item.isActive || deleteBroker.isPending,
+        onClick: (item) => {
+          if (!confirm(`Delete broker "${item.name}"? It will be kept as inactive for historical records.`)) {
+            return
+          }
+          deleteBroker.mutate(item.id, {
+            onError: (err: Error) => alert(err.message || 'Failed to delete broker'),
+          })
+        },
+      },
     ],
-    [],
+    [deleteBroker],
   )
 
   const columns: ColumnDef<BrokerRow>[] = useMemo(

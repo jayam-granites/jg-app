@@ -26,9 +26,16 @@ import {
 } from './backup-utils'
 import { restoreDatabaseDump, writeDatabaseDump } from './database-backup'
 import { deleteDriveFile, downloadDriveFile, uploadDriveFile, verifyDriveConnection } from './google-drive'
+import {
+  copyLocalBackup,
+  deleteLocalBackup,
+  ensureLocalBackupExists,
+  getLocalBackupPath,
+  saveLocalBackup,
+} from './local-backup'
 import { getActiveBoss, withBackupOperationLock } from './backup-runtime'
 
-const DEFAULT_SCHEDULE_CRON = '0 2 * * *'
+const DEFAULT_SCHEDULE_CRON = '0 11,18 * * *'
 const DEFAULT_RETENTION_DAYS = 30
 const HISTORY_LIMIT = 100
 
@@ -50,6 +57,7 @@ export type BackupHistoryView = {
   id: string
   fileName: string
   driveFileId: string
+  storageDestination: 'GOOGLE_DRIVE' | 'LOCAL' | null
   fileSize: number
   triggerType: BackupTriggerType
   status: BackupHistory['status']
@@ -92,6 +100,11 @@ function toHistoryView(record: BackupHistory): BackupHistoryView {
     id: record.id,
     fileName: record.fileName,
     driveFileId: record.driveFileId,
+    storageDestination: record.driveFileId
+      ? 'GOOGLE_DRIVE'
+      : record.status === 'SUCCESS'
+        ? 'LOCAL'
+        : null,
     fileSize: Number(record.fileSize),
     triggerType: record.triggerType,
     status: record.status,
@@ -151,17 +164,15 @@ export const backupService = {
     const existing = await backupRepository.getConfig()
     const previous = readCredentials(existing)
 
-    const folderId = input.folderId !== undefined
-      ? normalizeFolderId(input.folderId)
-      : existing?.folderId
-    if (!folderId) {
-      throw new ValidationError('Google Drive folder ID is required before saving backup settings')
-    }
+    const requestedFolderId = input.folderId?.trim()
+    const folderId = requestedFolderId
+      ? normalizeFolderId(requestedFolderId)
+      : existing?.folderId ?? ''
 
     let clientId = previous?.clientId ?? ''
     let clientSecret = previous?.clientSecret ?? ''
-    let refreshToken = previous?.refreshToken
     let connectedEmail = existing?.connectedEmail ?? null
+    let encryptedCredentials = existing?.encryptedCredentials ?? ''
 
     if (input.clientId !== undefined || input.clientSecret !== undefined) {
       const nextClientId = (input.clientId ?? clientId).trim()
@@ -170,18 +181,16 @@ export const backupService = {
       if (nextClientId !== clientId || nextClientSecret !== clientSecret) {
         clientId = nextClientId
         clientSecret = nextClientSecret
-        refreshToken = undefined
         connectedEmail = null
+        encryptedCredentials = serializeCredentials({
+          kind: 'oauth_user',
+          clientId,
+          ...(clientSecret ? { clientSecret } : {}),
+        })
       }
-    }
-    if (!clientId) {
-      throw new ValidationError('Add your Google OAuth Client ID before saving backup settings')
     }
 
     const isEnabled = input.isEnabled ?? existing?.isEnabled ?? false
-    if (isEnabled && !refreshToken) {
-      throw new ValidationError('Connect your Google Drive account before enabling automated backups')
-    }
 
     const scheduleCron = input.scheduleCron !== undefined
       ? normalizeCron(input.scheduleCron)
@@ -193,12 +202,7 @@ export const backupService = {
     const saved = await backupRepository.upsertConfig({
       isEnabled,
       folderId,
-      encryptedCredentials: serializeCredentials({
-        kind: 'oauth_user',
-        clientId,
-        clientSecret,
-        ...(refreshToken ? { refreshToken } : {}),
-      }),
+      encryptedCredentials,
       connectedEmail,
       scheduleCron,
       retentionDays,
@@ -223,7 +227,7 @@ export const backupService = {
     const sameClient = previous?.clientId === clientId && previous?.clientSecret === clientSecret
     const refreshToken = sameClient ? previous?.refreshToken : undefined
     const connectedEmail = sameClient ? existing?.connectedEmail ?? null : null
-    const isEnabled = refreshToken ? existing?.isEnabled ?? false : false
+    const isEnabled = existing?.isEnabled ?? false
 
     await backupRepository.upsertConfig({
       isEnabled,
@@ -280,7 +284,7 @@ export const backupService = {
     if (!config || !credentials) return toConfigView(null)
 
     const saved = await backupRepository.upsertConfig({
-      isEnabled: false,
+      isEnabled: config.isEnabled,
       folderId: config.folderId,
       encryptedCredentials: serializeCredentials({
         kind: 'oauth_user',
@@ -307,7 +311,7 @@ export const backupService = {
 
   /** Manual and pre-restore backups run even when the daily schedule is disabled. */
   async runBackup(trigger: BackupTriggerType): Promise<BackupHistoryView> {
-    const config = await requireConfig()
+    const config = await backupRepository.getConfig()
     return withBackupOperationLock(() => this.runBackupCore(config, trigger))
   },
 
@@ -315,16 +319,14 @@ export const backupService = {
   async runScheduledBackup(): Promise<BackupHistoryView | null> {
     const config = await backupRepository.getConfig()
     if (!config?.isEnabled) return null
-    if (!readCredentials(config)?.refreshToken) {
-      throw new ValidationError('Automated backup is enabled but Google Drive is not connected')
-    }
     return withBackupOperationLock(() => this.runBackupCore(config, 'SCHEDULED'))
   },
 
-  async runBackupCore(config: BackupConfig, trigger: BackupTriggerType): Promise<BackupHistoryView> {
+  async runBackupCore(config: BackupConfig | null, trigger: BackupTriggerType): Promise<BackupHistoryView> {
     const fileName = buildBackupFileName(new Date(), env.backupTimeZone, env.backupEnvLabel, trigger)
     const history = await backupRepository.createHistory({ fileName, triggerType: trigger })
     let scratchDirectory: string | undefined
+    let localBackupSaved = false
 
     try {
       await backupRepository.markBackupStarted()
@@ -332,18 +334,30 @@ export const backupService = {
       const dumpPath = join(scratchDirectory, fileName)
       await writeDatabaseDump(env.databaseUrl, dumpPath)
 
-      const uploaded = await uploadDriveFile(config, fileName, dumpPath)
+      const driveConnected = Boolean(config?.folderId && readCredentials(config)?.refreshToken)
+      const stored = driveConnected && config
+        ? await uploadDriveFile(config, fileName, dumpPath)
+        : null
+      const fileSize = stored?.fileSize ?? await saveLocalBackup(dumpPath, fileName, env.backupLocalDir)
+      localBackupSaved = !stored
       const finished = await backupRepository.updateHistory(history.id, {
-        driveFileId: uploaded.driveFileId,
-        fileSize: BigInt(uploaded.fileSize),
+        driveFileId: stored?.driveFileId ?? '',
+        fileSize: BigInt(fileSize),
         status: 'SUCCESS',
       })
       await backupRepository.markBackupFinished('SUCCESS')
-      await pruneOldBackups(config)
+      if (trigger !== 'PRE_RESTORE') await pruneOldBackups(config)
       return toHistoryView(finished)
     } catch (error) {
       const message = errorMessage(error)
       logger.error({ err: error, fileName }, 'Database backup failed')
+      if (localBackupSaved) {
+        try {
+          await deleteLocalBackup(fileName, env.backupLocalDir)
+        } catch (cleanupError) {
+          logger.error({ err: cleanupError, fileName }, 'Failed to remove incomplete local backup')
+        }
+      }
       await backupRepository.updateHistory(history.id, { status: 'FAILED', errorMessage: message })
       await backupRepository.markBackupFinished('FAILED', message)
       throw error
@@ -360,15 +374,17 @@ export const backupService = {
       throw new ValidationError('Type RESTORE exactly to confirm the restore')
     }
 
-    const config = await requireConfig()
+    const config = await backupRepository.getConfig()
     return withBackupOperationLock(async () => {
       const record = await backupRepository.findHistoryById(id)
       if (!record) throw new NotFoundError('Backup')
-      if (record.status !== 'SUCCESS' || !record.driveFileId) {
-        throw new ValidationError('Only successful backups uploaded to Google Drive can be restored')
+      if (record.status !== 'SUCCESS') {
+        throw new ValidationError('Only successful backups can be restored')
+      }
+      if (record.driveFileId && !readCredentials(config)?.refreshToken) {
+        throw new ValidationError('Reconnect Google Drive to restore this backup')
       }
 
-      // Never restore without a verified snapshot of the current database.
       const safetySnapshot = await this.runBackupCore(config, 'PRE_RESTORE')
 
       const boss = getActiveBoss()
@@ -377,8 +393,13 @@ export const backupService = {
         if (boss) await boss.stop({ graceful: true })
 
         scratchDirectory = await createScratchDirectory()
-        const dumpPath = join(scratchDirectory, record.fileName)
-        await downloadDriveFile(config, record.driveFileId, dumpPath)
+        const dumpPath = getLocalBackupPath(record.fileName, scratchDirectory)
+        if (record.driveFileId) {
+          if (!config) throw new ValidationError('Google Drive backup configuration is missing')
+          await downloadDriveFile(config, record.driveFileId, dumpPath)
+        } else {
+          await copyLocalBackup(record.fileName, dumpPath, env.backupLocalDir)
+        }
         await restoreDatabaseDump(env.databaseUrl, dumpPath)
         return { restored: toHistoryView(record), safetySnapshot }
       } finally {
@@ -393,6 +414,16 @@ export const backupService = {
       }
     })
   },
+
+  async getLocalBackupForDownload(id: string): Promise<{ fileName: string; filePath: string }> {
+    const record = await backupRepository.findHistoryById(id)
+    if (!record) throw new NotFoundError('Backup')
+    if (record.status !== 'SUCCESS' || record.driveFileId) {
+      throw new ValidationError('Only successful local backups can be downloaded')
+    }
+    const filePath = await ensureLocalBackupExists(record.fileName, env.backupLocalDir)
+    return { fileName: record.fileName, filePath }
+  },
 }
 
 async function createScratchDirectory(): Promise<string> {
@@ -400,12 +431,18 @@ async function createScratchDirectory(): Promise<string> {
   return mkdtemp(join(env.backupTempDir, `jg-backup-${randomUUID()}-`))
 }
 
-async function pruneOldBackups(config: BackupConfig): Promise<void> {
-  const cutoff = new Date(Date.now() - config.retentionDays * 24 * 60 * 60 * 1000)
+async function pruneOldBackups(config: BackupConfig | null): Promise<void> {
+  const retentionDays = config?.retentionDays ?? DEFAULT_RETENTION_DAYS
+  const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000)
   const oldRecords = await backupRepository.listHistoryOlderThan(cutoff)
   for (const record of oldRecords) {
     try {
-      await deleteDriveFile(config, record.driveFileId)
+      if (record.driveFileId) {
+        if (!config || !readCredentials(config)?.refreshToken) continue
+        await deleteDriveFile(config, record.driveFileId)
+      } else {
+        await deleteLocalBackup(record.fileName, env.backupLocalDir)
+      }
       await backupRepository.deleteHistory(record.id)
     } catch (error) {
       logger.warn({ err: error, backupId: record.id }, 'Could not prune an expired backup; will retry later')

@@ -7,3 +7,4 @@ prisma/.shadow/
 .vscode/
 /backup/*
 !/backup/.gitkeep
+/backups/

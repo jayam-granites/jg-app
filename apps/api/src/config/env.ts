@@ -1,5 +1,8 @@
 import { object, string, pipe, minLength, optional, parse } from 'valibot'
+import { fileURLToPath } from 'node:url'
 import { normalizeDatabaseUrl } from './database-url'
+
+const DEFAULT_BACKUP_LOCAL_DIR = fileURLToPath(new URL('../../../../backups', import.meta.url))
 
 const envSchema = object({
   DATABASE_URL: pipe(string(), minLength(1, 'DATABASE_URL is required')),
@@ -19,6 +22,7 @@ const envSchema = object({
   BACKUP_ENV_LABEL: optional(string(), 'prod'),
   BACKUP_TIMEZONE: optional(pipe(string(), minLength(1)), 'Asia/Kolkata'),
   BACKUP_TEMP_DIR: optional(pipe(string(), minLength(1)), '/tmp/db-backups'),
+  BACKUP_LOCAL_DIR: optional(pipe(string(), minLength(1)), DEFAULT_BACKUP_LOCAL_DIR),
 })
 
 function validateTimeZone(value: string, variable: string): string {
@@ -75,6 +79,7 @@ function validateEnv() {
     backupEnvLabel: normalizeEnvLabel(result.BACKUP_ENV_LABEL),
     backupTimeZone: validateTimeZone(result.BACKUP_TIMEZONE, 'BACKUP_TIMEZONE'),
     backupTempDir: result.BACKUP_TEMP_DIR.trim(),
+    backupLocalDir: result.BACKUP_LOCAL_DIR.trim(),
     whatsappApiUrl: whatsappApiUrl?.replace(/\/+$/, ''),
     whatsappApiKey,
     whatsappSessionId,

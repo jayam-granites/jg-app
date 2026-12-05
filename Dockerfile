@@ -49,7 +49,7 @@ WORKDIR /app
 # client, source, and apps/web/dist. Copying it keeps the runtime identical to
 # the tested build output.
 COPY --from=build /app ./
-RUN mkdir -p /app/backup
+RUN mkdir -p /app/backup /app/backups
 
 ENV NODE_ENV=production
 EXPOSE 3001

@@ -68,4 +68,10 @@ export const suppliersService = {
       ...(data.name !== undefined ? { name: capitalizeName(data.name) } : {}),
     })
   },
+
+  async delete(id: number) {
+    const existing = await suppliersRepository.findById(id)
+    if (!existing) throw new ValidationError('Supplier not found')
+    return suppliersRepository.update(id, { isActive: false })
+  },
 }

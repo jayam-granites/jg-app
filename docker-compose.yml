@@ -45,6 +45,7 @@ services:
       BACKUP_ENV_LABEL: ${BACKUP_ENV_LABEL:-prod}
       BACKUP_TIMEZONE: ${BACKUP_TIMEZONE:-Asia/Kolkata}
       BACKUP_TEMP_DIR: ${BACKUP_TEMP_DIR:-/app/backup}
+      BACKUP_LOCAL_DIR: ${BACKUP_LOCAL_DIR:-/app/backups}
       WHATSAPP_API_URL: ${WHATSAPP_API_URL:-}
       WHATSAPP_API_KEY: ${WHATSAPP_API_KEY:-}
       WHATSAPP_SESSION_ID: ${WHATSAPP_SESSION_ID:-}
@@ -59,8 +60,10 @@ services:
     ports:
       - "${APP_PORT:-3001}:3001"
     volumes:
-      # Staging area for backup files before upload to Google Drive.
+      # Temporary staging area for backup files before storage.
       - backup-data:/app/backup
+      # Persistent storage used when Google Drive is not connected.
+      - local-backup-data:/app/backups
     depends_on:
       db:
         condition: service_healthy
@@ -75,3 +78,4 @@ services:
 volumes:
   db-data:
   backup-data:
+  local-backup-data:

@@ -13,6 +13,31 @@ type ExpensePaymentState = {
   paidDate: Date | null
 }
 
+type InvoiceExpenseSyncInput = {
+  id: number
+  invoiceNumber: string
+  invoiceDate: Date
+  loadingAmount: Prisma.Decimal | null
+  invoiceTransports: {
+    transportProviderId: number
+    amount: Prisma.Decimal
+  }[]
+}
+
+type InvoiceExpenseTarget = {
+  type: 'LOADING_UNLOADING' | 'TRANSPORT'
+  amount: number
+  categoryName: string
+  supplierId: number | null
+  transportProviderId: number | null
+  remarks: string
+}
+
+const invoiceExpenseCategories = {
+  LOADING_UNLOADING: 'Labur Suplier',
+  TRANSPORT: 'Private Transport',
+} as const
+
 function parseDate(value: string, label: string): Date {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) throw new ValidationError(`${label} must be a valid date`)
@@ -133,6 +158,124 @@ async function synchronizeExpenseLedger(
   })
 }
 
+async function findInvoiceExpenseCategoryId(
+  tx: Prisma.TransactionClient,
+  name: string,
+): Promise<number> {
+  const category = await tx.category.findFirst({
+    where: { name, type: 'EXPENSE', parentId: null, isActive: true },
+    select: { id: true },
+  })
+  if (!category) throw new ValidationError(`Expense category '${name}' is not configured`)
+  return category.id
+}
+
+export async function synchronizeInvoiceExpenses(
+  tx: Prisma.TransactionClient,
+  invoice: InvoiceExpenseSyncInput,
+) {
+  const loadingAmount = Number(invoice.loadingAmount ?? 0)
+  const transport = invoice.invoiceTransports[0]
+  const transportAmount = Number(transport?.amount ?? 0)
+  let supplier: { id: number } | null = null
+  if (loadingAmount > 0) {
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('jg-app:loading-expense-supplier:8668024404'))`,
+    )
+    supplier = await tx.supplier.findFirst({
+      where: { mobile: '8668024404' },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    })
+    if (!supplier) {
+      supplier = await tx.supplier.create({
+        data: { name: 'Vijay Labur suplier', mobile: '8668024404' },
+        select: { id: true },
+      })
+    }
+  }
+
+  const existingExpenses = await tx.expense.findMany({
+    where: { invoiceId: invoice.id },
+  })
+  const targets: InvoiceExpenseTarget[] = []
+  if (loadingAmount > 0 && supplier) {
+    targets.push({
+      type: 'LOADING_UNLOADING' as const,
+      amount: loadingAmount,
+      categoryName: invoiceExpenseCategories.LOADING_UNLOADING,
+      supplierId: supplier.id,
+      transportProviderId: null,
+      remarks: `Loading/unloading for invoice ${invoice.invoiceNumber}`,
+    })
+  }
+  if (transport && transportAmount > 0) {
+    targets.push({
+      type: 'TRANSPORT' as const,
+      amount: transportAmount,
+      categoryName: invoiceExpenseCategories.TRANSPORT,
+      supplierId: null,
+      transportProviderId: transport.transportProviderId,
+      remarks: `Transport for invoice ${invoice.invoiceNumber}`,
+    })
+  }
+
+  for (const target of targets) {
+    const categoryId = await findInvoiceExpenseCategoryId(tx, target.categoryName)
+    const existing = existingExpenses.find(
+      (expense) => expense.invoiceExpenseType === target.type,
+    )
+    if (existing) {
+      const updated = await tx.expense.update({
+        where: { id: existing.id },
+        data: {
+          expenseDate: invoice.invoiceDate,
+          categoryId,
+          supplierId: target.supplierId,
+          transportProviderId: target.transportProviderId,
+          amount: target.amount,
+          referenceNumber: invoice.invoiceNumber,
+          remarks: target.remarks,
+          isActive: true,
+        },
+      })
+      await synchronizeExpenseLedger(tx, updated)
+      continue
+    }
+
+    const expenseNumber = await allocateNextExpenseNumber(tx, invoice.invoiceDate)
+    const created = await tx.expense.create({
+      data: {
+        expenseNumber,
+        expenseDate: invoice.invoiceDate,
+        categoryId,
+        invoiceId: invoice.id,
+        invoiceExpenseType: target.type,
+        supplierId: target.supplierId,
+        transportProviderId: target.transportProviderId,
+        amount: target.amount,
+        referenceNumber: invoice.invoiceNumber,
+        remarks: target.remarks,
+        isPurchaseExpense: false,
+        isPaid: false,
+        isActive: true,
+      },
+    })
+    await synchronizeExpenseLedger(tx, created)
+  }
+
+  for (const existing of existingExpenses) {
+    if (existing.invoiceExpenseType == null) continue
+    if (targets.some((target) => target.type === existing.invoiceExpenseType)) continue
+    if (existing.isPaid) continue
+    const updated = await tx.expense.update({
+      where: { id: existing.id },
+      data: { isActive: false },
+    })
+    await synchronizeExpenseLedger(tx, updated)
+  }
+}
+
 export const expensesService = {
   async getAll() {
     return expensesRepository.findAll()
@@ -194,6 +337,15 @@ export const expensesService = {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM expenses WHERE id = ${id} FOR UPDATE`)
       const existing = await tx.expense.findUnique({ where: { id } })
       if (!existing) throw new ValidationError('Expense not found')
+      if (
+        existing.invoiceId != null &&
+        Object.entries(data).some(([field, value]) => {
+          if (value === undefined) return false
+          return !['isPaid', 'paidDate', 'paymentMode', 'accountId'].includes(field)
+        })
+      ) {
+        throw new ValidationError('Invoice-generated expenses must be changed through their invoice')
+      }
 
       const fromDate =
         data.fromDate === undefined
@@ -259,6 +411,9 @@ export const expensesService = {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM expenses WHERE id = ${id} FOR UPDATE`)
       const expense = await tx.expense.findUnique({ where: { id } })
       if (!expense) throw new ValidationError('Expense not found')
+      if (expense.invoiceId != null) {
+        throw new ValidationError('Invoice-generated expenses cannot be deleted')
+      }
 
       await synchronizeExpenseLedger(tx, {
         ...expense,

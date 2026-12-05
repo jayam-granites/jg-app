@@ -24,3 +24,8 @@ export const transportRoutes = new Hono()
     const provider = await transportService.update(id, data)
     return c.json({ data: provider })
   })
+  .delete('/:id', async (c) => {
+    const id = Number(c.req.param('id'))
+    const provider = await transportService.delete(id)
+    return c.json({ data: provider })
+  })

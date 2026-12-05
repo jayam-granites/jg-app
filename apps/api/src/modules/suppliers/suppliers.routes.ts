@@ -24,3 +24,8 @@ export const suppliersRoutes = new Hono()
     const supplier = await suppliersService.update(id, data)
     return c.json({ data: supplier })
   })
+  .delete('/:id', async (c) => {
+    const id = Number(c.req.param('id'))
+    const supplier = await suppliersService.delete(id)
+    return c.json({ data: supplier })
+  })

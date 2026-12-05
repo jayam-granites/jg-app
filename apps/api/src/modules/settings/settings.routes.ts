@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { setCookie } from 'hono/cookie'
@@ -181,6 +182,32 @@ export const settingsRoutes = new Hono<AuthEnvironment>()
   .get('/backup/history', async (c) => {
     const history = await backupService.listHistory()
     return c.json({ data: history })
+  })
+  .get('/backup/:id/download', async (c) => {
+    const backup = await backupService.getLocalBackupForDownload(c.req.param('id'))
+    const file = createReadStream(backup.filePath)
+    const iterator = file[Symbol.asyncIterator]()
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const chunk = await iterator.next()
+          if (chunk.done) controller.close()
+          else controller.enqueue(new Uint8Array(chunk.value))
+        } catch (error) {
+          controller.error(error)
+        }
+      },
+      async cancel() {
+        await iterator.return?.()
+      },
+    })
+    return new Response(stream, {
+      headers: {
+        'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="${backup.fileName}"`,
+        'Content-Type': 'application/octet-stream',
+      },
+    })
   })
   .post('/backup/:id/restore', vValidator('json', RestoreBackupSchema), async (c) => {
     const result = await backupService.restoreBackup(c.req.param('id'), c.req.valid('json').confirmText)

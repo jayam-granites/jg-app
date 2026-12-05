@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useAdjustInventoryBatch, useInventoryBatch, useCreateInventorySlabs, useDeleteInventorySlab, useUpdateInventoryBatch, useUpdateInventorySlab } from '../hooks/use-inventory'
 import { formatProductVariantLabel } from '@/features/products/product-display'
 import { formatDate } from '@/lib/date'
@@ -61,6 +62,8 @@ export function InventoryBatchPage() {
 
   const [newSlabs, setNewSlabs] = useState<InventorySlabDraft[]>([])
   const [draftError, setDraftError] = useState('')
+  const [slabToDelete, setSlabToDelete] = useState<any>(null)
+  const [deleteSlabError, setDeleteSlabError] = useState('')
   const [editingSlabId, setEditingSlabId] = useState<number | null>(null)
   const [slabEditDraft, setSlabEditDraft] = useState<InventorySlabEditDraft | null>(null)
   const widthInputRefs = useRef(new Map<number, HTMLInputElement>())
@@ -200,14 +203,15 @@ export function InventoryBatchPage() {
     saveAllButtonRef.current?.focus()
   }
 
-  const handleDeleteSlab = async (slab: any) => {
-    if (slab.isSold) return
-    if (!window.confirm(`Delete slab ${slab.serialNo ?? `#${slab.id}`}?`)) return
+  const handleDeleteSlab = async () => {
+    if (!slabToDelete || slabToDelete.isSold) return
 
     try {
-      await deleteSlabMutation.mutateAsync(slab.id)
+      setDeleteSlabError('')
+      await deleteSlabMutation.mutateAsync(slabToDelete.id)
+      setSlabToDelete(null)
     } catch (err: any) {
-      alert(err?.message || 'Failed to delete slab')
+      setDeleteSlabError(err?.message || 'Failed to delete slab')
     }
   }
 
@@ -873,7 +877,10 @@ export function InventoryBatchPage() {
                                 <DropdownMenuItem
                                   className="text-destructive focus:text-destructive"
                                   disabled={slab.isSold || deleteSlabMutation.isPending}
-                                  onSelect={() => void handleDeleteSlab(slab)}
+                                  onSelect={() => {
+                                    setDeleteSlabError('')
+                                    setSlabToDelete(slab)
+                                  }}
                                 >
                                   <Trash2 />
                                   Delete
@@ -1108,6 +1115,25 @@ export function InventoryBatchPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={slabToDelete !== null}
+        onOpenChange={(open) => {
+          if (open || deleteSlabMutation.isPending) return
+          setSlabToDelete(null)
+          setDeleteSlabError('')
+        }}
+        title="Delete slab?"
+        description={
+          slabToDelete
+            ? `Delete slab ${slabToDelete.serialNo ?? `#${slabToDelete.id}`}? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete slab"
+        isPending={deleteSlabMutation.isPending}
+        error={deleteSlabError}
+        onConfirm={() => void handleDeleteSlab()}
+      />
     </div>
   )
 }

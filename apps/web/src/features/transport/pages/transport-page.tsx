@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Loader2 } from 'lucide-react'
+import { Plus, Loader2, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { useTransportProviders, useCreateTransport, useUpdateTransport } from '../hooks/use-transport'
+import { useTransportProviders, useCreateTransport, useUpdateTransport, useDeleteTransport } from '../hooks/use-transport'
 import { safeParse } from 'valibot'
 import { CreateTransportSchema } from '@jg-app/validators'
 import { cn } from '@/lib/utils'
@@ -28,6 +28,7 @@ export function TransportPage() {
   const { data: transportRes, isLoading } = useTransportProviders()
   const createTransport = useCreateTransport()
   const updateTransport = useUpdateTransport()
+  const deleteTransport = useDeleteTransport()
 
   const providers = transportRes?.data ?? []
 
@@ -68,8 +69,22 @@ export function TransportPage() {
           setIsOpen(true)
         },
       },
+      {
+        label: 'Delete',
+        icon: Trash2,
+        variant: 'destructive',
+        disabled: (item) => !item.isActive || deleteTransport.isPending,
+        onClick: (item) => {
+          if (!confirm(`Delete transport provider "${item.name}"? It will be kept as inactive for historical records.`)) {
+            return
+          }
+          deleteTransport.mutate(item.id, {
+            onError: (err: Error) => alert(err.message || 'Failed to delete transport provider'),
+          })
+        },
+      },
     ],
-    [],
+    [deleteTransport],
   )
 
   const columns: ColumnDef<TransportRow>[] = useMemo(

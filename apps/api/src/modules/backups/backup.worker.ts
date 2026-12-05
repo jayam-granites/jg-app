@@ -15,16 +15,19 @@ export async function registerBackupWorkers(boss: PgBoss): Promise<void> {
       try {
         const result = await backupService.runScheduledBackup()
         if (result) {
-          logger.info({ fileName: result.fileName }, 'Created daily Google Drive database backup')
+          logger.info(
+            { fileName: result.fileName, storageDestination: result.storageDestination },
+            'Created scheduled database backup',
+          )
         }
       } catch (error) {
         const message = errorMessage(error)
-        logger.error({ err: error }, 'Daily Google Drive database backup failed')
+        logger.error({ err: error }, 'Scheduled database backup failed')
 
         // pg-boss retries three times; escalate once the final attempt also fails.
         if (job.retryCount >= DAILY_BACKUP_QUEUE_OPTIONS.retryLimit) {
           await backupRepository.createFailureAlert(
-            `Daily Google Drive database backup failed after all retries. Error: ${message}`,
+            `Scheduled database backup failed after all retries. Error: ${message}`,
           )
         }
         throw error

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Loader2 } from 'lucide-react'
+import { Plus, Loader2, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { useSuppliers, useCreateSupplier, useUpdateSupplier } from '../hooks/use-suppliers'
+import { useSuppliers, useCreateSupplier, useUpdateSupplier, useDeleteSupplier } from '../hooks/use-suppliers'
 import { safeParse } from 'valibot'
 import { CreateSupplierSchema } from '@jg-app/validators'
 import { cn } from '@/lib/utils'
@@ -28,6 +28,7 @@ export function SuppliersPage() {
   const { data: suppliersRes, isLoading } = useSuppliers()
   const createSupplier = useCreateSupplier()
   const updateSupplier = useUpdateSupplier()
+  const deleteSupplier = useDeleteSupplier()
 
   const suppliers = suppliersRes?.data ?? []
 
@@ -68,8 +69,22 @@ export function SuppliersPage() {
           setIsOpen(true)
         },
       },
+      {
+        label: 'Delete',
+        icon: Trash2,
+        variant: 'destructive',
+        disabled: (item) => !item.isActive || deleteSupplier.isPending,
+        onClick: (item) => {
+          if (!confirm(`Delete supplier "${item.name}"? It will be kept as inactive for historical records.`)) {
+            return
+          }
+          deleteSupplier.mutate(item.id, {
+            onError: (err: Error) => alert(err.message || 'Failed to delete supplier'),
+          })
+        },
+      },
     ],
-    [],
+    [deleteSupplier],
   )
 
   const columns: ColumnDef<SupplierRow>[] = useMemo(

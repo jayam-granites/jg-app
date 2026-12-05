@@ -34,14 +34,14 @@ export const backupRepository = {
   },
 
   markBackupStarted() {
-    return prisma.backupConfig.update({
+    return prisma.backupConfig.updateMany({
       where: { id: BACKUP_CONFIG_ID },
       data: { lastBackupStatus: 'IN_PROGRESS', lastBackupError: null },
     })
   },
 
   markBackupFinished(status: BackupStatus, error?: string) {
-    return prisma.backupConfig.update({
+    return prisma.backupConfig.updateMany({
       where: { id: BACKUP_CONFIG_ID },
       data: {
         lastBackupAt: new Date(),
@@ -82,7 +82,7 @@ export const backupRepository = {
   listHistoryOlderThan(cutoff: Date) {
     return prisma.backupHistory.findMany({
       where: { createdAt: { lt: cutoff } },
-      select: { id: true, driveFileId: true },
+      select: { id: true, driveFileId: true, fileName: true },
     })
   },
 
@@ -94,7 +94,7 @@ export const backupRepository = {
     return prisma.$transaction([
       prisma.notification.create({
         data: {
-          title: 'Daily Database Backup Failed',
+          title: 'Scheduled Database Backup Failed',
           message,
           severity: 'ERROR',
           link: '/settings?section=backup',
@@ -102,7 +102,7 @@ export const backupRepository = {
       }),
       prisma.task.create({
         data: {
-          title: 'Fix failed daily Google Drive database backup',
+          title: 'Fix failed scheduled database backup',
           description: message,
           dueDate: new Date(),
           priority: 'HIGH',

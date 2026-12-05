@@ -43,4 +43,10 @@ export const transportService = {
       ...(data.name !== undefined ? { name: capitalizeName(data.name) } : {}),
     })
   },
+
+  async delete(id: number) {
+    const existing = await transportRepository.findById(id)
+    if (!existing) throw new ValidationError('Transport provider not found')
+    return transportRepository.update(id, { isActive: false })
+  },
 }

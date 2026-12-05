@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { formatInvoiceNumber, type InvoiceNumberScope } from '@jg-app/shared'
 import { prisma } from '#/lib/prisma'
+import { synchronizeInvoiceExpenses } from '../expenses/expenses.service'
 import { INVOICE_NUMBER_LOCK_KEY } from './invoice-number'
 
 const invoiceInclude = {
@@ -126,7 +127,18 @@ export const invoicesRepository = {
         where: { scope },
         data: { currentNumber: nextSequence },
       })
-      return this.createWithItems({ ...data, invoiceNumber }, tx)
+      const invoice = await this.createWithItems({ ...data, invoiceNumber }, tx)
+      await synchronizeInvoiceExpenses(tx, {
+        id: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceDate: invoice.invoiceDate,
+        loadingAmount: invoice.loadingAmount,
+        invoiceTransports: invoice.invoiceTransports.map((transport) => ({
+          transportProviderId: transport.transportProviderId,
+          amount: transport.amount,
+        })),
+      })
+      return invoice
     })
   },
 
@@ -200,10 +212,24 @@ export const invoicesRepository = {
   },
 
   async update(id: number, data: Record<string, unknown>) {
-    return prisma.invoice.update({
-      where: { id },
-      data: data as any,
-      include: invoiceInclude,
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM invoices WHERE id = ${id} FOR UPDATE`)
+      const invoice = await tx.invoice.update({
+        where: { id },
+        data: data as any,
+        include: invoiceInclude,
+      })
+      await synchronizeInvoiceExpenses(tx, {
+        id: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceDate: invoice.invoiceDate,
+        loadingAmount: invoice.loadingAmount,
+        invoiceTransports: invoice.invoiceTransports.map((transport) => ({
+          transportProviderId: transport.transportProviderId,
+          amount: transport.amount,
+        })),
+      })
+      return invoice
     })
   },
 

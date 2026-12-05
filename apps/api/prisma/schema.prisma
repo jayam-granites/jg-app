@@ -461,6 +461,8 @@ model Supplier {
 
   tasks Task[]
 
+  expenses Expense[]
+
   @@map("suppliers")
 }
 
@@ -745,6 +747,14 @@ model Expense {
 
   categoryId Int @map("category_id")
 
+  invoiceId Int? @map("invoice_id")
+
+  invoiceExpenseType InvoiceExpenseType? @map("invoice_expense_type")
+
+  supplierId Int? @map("supplier_id")
+
+  transportProviderId Int? @map("transport_provider_id")
+
   expenseScheduleId Int? @map("expense_schedule_id")
 
   scheduleOccurrenceDate DateTime? @map("schedule_occurrence_date")
@@ -781,9 +791,19 @@ model Expense {
 
   purchaseReceipt PurchaseReceipt? @relation(fields: [purchaseReceiptId], references: [id])
 
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  transportProvider TransportProvider? @relation(fields: [transportProviderId], references: [id], onDelete: SetNull)
+
   allocations ExpenseAllocation[]
 
   @@unique([expenseScheduleId, scheduleOccurrenceDate])
+  @@unique([invoiceId, invoiceExpenseType])
+  @@index([invoiceId])
+  @@index([supplierId])
+  @@index([transportProviderId])
   @@index([expenseDate, isActive, isPurchaseExpense])
   @@map("expenses")
 }
@@ -972,6 +992,11 @@ enum InvoiceStatus {
   CANCELLED
 }
 
+enum InvoiceExpenseType {
+  LOADING_UNLOADING
+  TRANSPORT
+}
+
 enum ItemType {
   PRODUCT
   SERVICE
@@ -1093,6 +1118,8 @@ model Invoice {
   invoiceTransports InvoiceTransport[]
 
   payments InvoicePayment[]
+
+  expenses Expense[]
 
   @@index([customerId])
   @@index([invoiceType])
@@ -1283,6 +1310,8 @@ model TransportProvider {
   purchaseTransports PurchaseTransport[]
 
   tasks Task[]
+
+  expenses Expense[]
 
   @@map("transport_providers")
 }
@@ -1603,7 +1632,7 @@ model BackupConfig {
   folderId             String         @map("folder_id")
   encryptedCredentials String         @map("encrypted_credentials") @db.Text
   connectedEmail       String?        @map("connected_email")
-  scheduleCron         String         @default("0 2 * * *") @map("schedule_cron")
+  scheduleCron         String         @default("0 11,18 * * *") @map("schedule_cron")
   retentionDays        Int            @default(30) @map("retention_days")
   lastBackupAt         DateTime?      @map("last_backup_at")
   lastBackupStatus     BackupStatus?  @map("last_backup_status")
