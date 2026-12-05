@@ -21,13 +21,18 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDate } from '@/lib/date'
-import { useEnquiry, useLogFollowUp } from '../hooks/use-enquiries'
+import { statusBadgeClass } from '@/features/tasks/lib/task-badges'
+import { useEnquiry, useLogFollowUp, type EnquiryDetail } from '../hooks/use-enquiries'
 import { formatHistoryTimestamp, parseEnquiryNotes } from '../lib/enquiry-notes'
 
 type EnquiryHistoryDrawerProps = {
   enquiryId: number | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  onRequestClose?: (
+    enquiry: EnquiryDetail,
+    status: 'CLOSED_WON' | 'CLOSED_LOST',
+  ) => void
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -47,6 +52,7 @@ export function EnquiryHistoryDrawer({
   enquiryId,
   open,
   onOpenChange,
+  onRequestClose,
 }: EnquiryHistoryDrawerProps) {
   const { data, isLoading, isError, refetch } = useEnquiry(enquiryId)
   const addNote = useLogFollowUp()
@@ -140,7 +146,27 @@ export function EnquiryHistoryDrawer({
                     <span className="font-medium">{data.customerName}</span>
                     <StatusBadge status={data.status} />
                   </div>
-                  <span className="font-mono text-xs text-muted-foreground">Enquiry #{data.id}</span>
+                  <div className="flex items-center gap-2">
+                    {canAddNote && onRequestClose && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onRequestClose(data, 'CLOSED_WON')}
+                        >
+                          Close as won
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onRequestClose(data, 'CLOSED_LOST')}
+                        >
+                          Close as lost
+                        </Button>
+                      </>
+                    )}
+                    <span className="font-mono text-xs text-muted-foreground">Enquiry #{data.id}</span>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                   <div>
@@ -239,7 +265,9 @@ export function EnquiryHistoryDrawer({
                       >
                         <span className="font-medium">{task.title}</span>
                         <div className="flex items-center gap-2">
-                          <Badge variant="outline">{task.status.replaceAll('_', ' ')}</Badge>
+                          <Badge className={statusBadgeClass(task.status)}>
+                            {task.status.replaceAll('_', ' ')}
+                          </Badge>
                           <span className="text-xs text-muted-foreground">
                             {formatHistoryTimestamp(task.dueDate)}
                           </span>

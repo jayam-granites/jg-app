@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { CheckCircle2, Download, Eye, FileText, Plus, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet } from 'lucide-react'
+import { Ban, CheckCircle2, Download, Eye, FileText, Pencil, Plus, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction, DataTableBulkAction } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
-import { useInvoices, useDeleteInvoice } from '@/features/invoices/hooks/use-invoices'
+import { useInvoices, useCancelInvoice, useDeleteInvoice } from '@/features/invoices/hooks/use-invoices'
 import { useLookupOptions, lookupOptionMap, optionColorClasses } from '@/features/masters/hooks/use-lookups'
 import { LOOKUP_GROUPS } from '@jg-app/shared'
 import { formatDate } from '@/lib/date'
@@ -37,14 +37,16 @@ type InvoiceRow = {
 
 function InvoicesListPage() {
   const navigate = useNavigate()
-  const { hasPermission } = useAuth()
+  const { hasPermission, user } = useAuth()
   const canViewInsights = hasPermission('reports:read')
+  const canEditInvoice = user?.role === 'admin' || user?.role === 'superadmin'
   const [invoiceTypeFilter, setInvoiceTypeFilter] = useState<'all' | 'gst' | 'normal'>('all')
   const { data: invoicesRes, isLoading } = useInvoices(
     invoiceTypeFilter === 'all' ? undefined : invoiceTypeFilter,
   )
   const { data: statusOptionsRes } = useLookupOptions(LOOKUP_GROUPS.INVOICE_STATUS)
   const deleteInvoice = useDeleteInvoice()
+  const cancelInvoice = useCancelInvoice()
   const [closeSaleInvoice, setCloseSaleInvoice] = useState<any | null>(null)
   const [commissionInvoice, setCommissionInvoice] = useState<InvoiceRow | null>(null)
   const [paymentInvoice, setPaymentInvoice] = useState<any | null>(null)
@@ -90,6 +92,21 @@ function InvoicesListPage() {
         label: 'View',
         onClick: (item) => navigate({ to: '/invoices/$id', params: { id: String(item.id) } }),
       },
+      ...(canEditInvoice
+        ? [
+            {
+              label: 'Edit Invoice',
+              icon: Pencil,
+              disabled: (item: InvoiceRow) => item.status === 'CANCELLED',
+              onClick: (item: InvoiceRow) =>
+                navigate({
+                  to: '/invoices/$id',
+                  params: { id: String(item.id) },
+                  search: { edit: true },
+                }),
+            } satisfies DataTableRowAction<InvoiceRow>,
+          ]
+        : []),
       ...insightActions,
       {
         label: 'PDF Bill Preview',
@@ -102,7 +119,7 @@ function InvoicesListPage() {
       {
         label: 'Record Payment',
         icon: Wallet,
-        disabled: (item) => item.balanceAmount <= 0.001,
+        disabled: (item) => item.status === 'CANCELLED' || item.balanceAmount <= 0.001,
         onClick: (item) => {
           const invoice = findInvoice(item)
           if (invoice) setPaymentInvoice(invoice)
@@ -147,7 +164,7 @@ function InvoicesListPage() {
       {
         label: 'Close Sale',
         icon: CheckCircle2,
-        disabled: (item) => item.status === 'PAID',
+        disabled: (item) => item.status === 'PAID' || item.status === 'CANCELLED',
         onClick: (item) => {
           const invoice = findInvoice(item)
           if (invoice) setCloseSaleInvoice(invoice)
@@ -156,10 +173,29 @@ function InvoicesListPage() {
       {
         label: 'Add Broker Commission',
         icon: Users,
+        disabled: (item) => item.status === 'CANCELLED',
         onClick: (item) => setCommissionInvoice(item),
       },
+      {
+        label: 'Cancel Invoice',
+        icon: Ban,
+        variant: 'destructive',
+        disabled: (item) => item.status === 'CANCELLED',
+        onClick: (item) => {
+          if (
+            !window.confirm(
+              `Cancel invoice ${item.invoiceNumber}? Recorded payments will be reversed from accounts. This cannot be undone.`,
+            )
+          ) {
+            return
+          }
+          cancelInvoice.mutate(item.id, {
+            onError: (error: any) => alert(error?.message || 'Failed to cancel invoice'),
+          })
+        },
+      },
     ]
-  }, [invoices, navigate, canViewInsights])
+  }, [invoices, navigate, canViewInsights, canEditInvoice, cancelInvoice])
 
   const bulkActions: DataTableBulkAction<InvoiceRow>[] = useMemo(
     () => [

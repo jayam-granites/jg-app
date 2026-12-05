@@ -52,6 +52,7 @@ import { Route as ProductsIdRouteImport } from './routes/products.$id'
 import { Route as MeasurementsIdRouteImport } from './routes/measurements.$id'
 import { Route as InvoicesCreateRouteImport } from './routes/invoices.create'
 import { Route as InvoicesIdRouteImport } from './routes/invoices.$id'
+import { Route as InventoryValuationRouteImport } from './routes/inventory.valuation'
 import { Route as InventoryCreateRouteImport } from './routes/inventory.create'
 import { Route as InventoryIdRouteImport } from './routes/inventory.$id'
 import { Route as CustomersCreateRouteImport } from './routes/customers.create'
@@ -283,6 +284,11 @@ const InvoicesIdRoute = InvoicesIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => InvoicesRoute,
 } as any)
+const InventoryValuationRoute = InventoryValuationRouteImport.update({
+  id: '/inventory/valuation',
+  path: '/inventory/valuation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InventoryCreateRoute = InventoryCreateRouteImport.update({
   id: '/inventory/create',
   path: '/inventory/create',
@@ -391,6 +397,7 @@ export interface FileRoutesByFullPath {
   '/customers/create': typeof CustomersCreateRoute
   '/inventory/$id': typeof InventoryIdRoute
   '/inventory/create': typeof InventoryCreateRoute
+  '/inventory/valuation': typeof InventoryValuationRoute
   '/invoices/$id': typeof InvoicesIdRoute
   '/invoices/create': typeof InvoicesCreateRoute
   '/measurements/$id': typeof MeasurementsIdRoute
@@ -445,6 +452,7 @@ export interface FileRoutesByTo {
   '/customers/create': typeof CustomersCreateRoute
   '/inventory/$id': typeof InventoryIdRoute
   '/inventory/create': typeof InventoryCreateRoute
+  '/inventory/valuation': typeof InventoryValuationRoute
   '/invoices/$id': typeof InvoicesIdRoute
   '/invoices/create': typeof InvoicesCreateRoute
   '/measurements/$id': typeof MeasurementsIdRoute
@@ -505,6 +513,7 @@ export interface FileRoutesById {
   '/customers/create': typeof CustomersCreateRoute
   '/inventory/$id': typeof InventoryIdRoute
   '/inventory/create': typeof InventoryCreateRoute
+  '/inventory/valuation': typeof InventoryValuationRoute
   '/invoices/$id': typeof InvoicesIdRoute
   '/invoices/create': typeof InvoicesCreateRoute
   '/measurements/$id': typeof MeasurementsIdRoute
@@ -567,6 +576,7 @@ export interface FileRouteTypes {
     | '/customers/create'
     | '/inventory/$id'
     | '/inventory/create'
+    | '/inventory/valuation'
     | '/invoices/$id'
     | '/invoices/create'
     | '/measurements/$id'
@@ -621,6 +631,7 @@ export interface FileRouteTypes {
     | '/customers/create'
     | '/inventory/$id'
     | '/inventory/create'
+    | '/inventory/valuation'
     | '/invoices/$id'
     | '/invoices/create'
     | '/measurements/$id'
@@ -680,6 +691,7 @@ export interface FileRouteTypes {
     | '/customers/create'
     | '/inventory/$id'
     | '/inventory/create'
+    | '/inventory/valuation'
     | '/invoices/$id'
     | '/invoices/create'
     | '/measurements/$id'
@@ -738,6 +750,7 @@ export interface RootRouteChildren {
   UsersRoute: typeof UsersRoute
   InventoryIdRoute: typeof InventoryIdRoute
   InventoryCreateRoute: typeof InventoryCreateRoute
+  InventoryValuationRoute: typeof InventoryValuationRoute
   InventoryIndexRoute: typeof InventoryIndexRoute
   PurchaseOrdersIdRoute: typeof PurchaseOrdersIdRoute
   PurchaseOrdersCreateRoute: typeof PurchaseOrdersCreateRoute
@@ -1050,6 +1063,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InvoicesIdRouteImport
       parentRoute: typeof InvoicesRoute
     }
+    '/inventory/valuation': {
+      id: '/inventory/valuation'
+      path: '/inventory/valuation'
+      fullPath: '/inventory/valuation'
+      preLoaderRoute: typeof InventoryValuationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/inventory/create': {
       id: '/inventory/create'
       path: '/inventory/create'
@@ -1321,6 +1341,7 @@ const rootRouteChildren: RootRouteChildren = {
   UsersRoute: UsersRoute,
   InventoryIdRoute: InventoryIdRoute,
   InventoryCreateRoute: InventoryCreateRoute,
+  InventoryValuationRoute: InventoryValuationRoute,
   InventoryIndexRoute: InventoryIndexRoute,
   PurchaseOrdersIdRoute: PurchaseOrdersIdRoute,
   PurchaseOrdersCreateRoute: PurchaseOrdersCreateRoute,

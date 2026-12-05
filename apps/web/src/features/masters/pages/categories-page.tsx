@@ -11,11 +11,11 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { TagInput } from '@/components/ui/tag-input'
+import { CategoryCombobox } from '../components/category-combobox'
 import {
   useAttributes,
   useCategories,
@@ -490,19 +490,15 @@ export function CategoriesPage() {
                 <Label htmlFor="category-parent" className="text-sm font-semibold">
                   Parent Category
                 </Label>
-                <Select value={parentId} onValueChange={setParentId}>
-                  <SelectTrigger id="category-parent">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">None (Root Category)</SelectItem>
-                    {parentOptions.map((option) => (
-                      <SelectItem key={option.id} value={String(option.id)}>
-                        {option.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <CategoryCombobox
+                  id="category-parent"
+                  categories={parentOptions}
+                  value={parentId}
+                  onValueChange={setParentId}
+                  placeholder="Select parent category"
+                  allowNone
+                  noneLabel="None (Root Category)"
+                />
                 <p className="text-xs text-muted-foreground">
                   Attributes mapped to the selected parent are inherited automatically.
                 </p>

@@ -13,9 +13,9 @@ import {
 type BillType = 'tax' | 'transport' | 'original'
 
 const BILL_TYPES: { id: BillType; label: string; icon: typeof FileText }[] = [
-  { id: 'tax', label: 'Tax Invoice', icon: FileText },
-  { id: 'transport', label: 'Transport Bill', icon: Truck },
   { id: 'original', label: 'Original Bill', icon: ReceiptText },
+  { id: 'transport', label: 'Transport Bill', icon: Truck },
+  { id: 'tax', label: 'Tax Invoice', icon: FileText },
 ]
 
 type InvoicePdfPreviewDialogProps = {
@@ -25,7 +25,7 @@ type InvoicePdfPreviewDialogProps = {
 }
 
 export function InvoicePdfPreviewDialog({ invoice, open, onOpenChange }: InvoicePdfPreviewDialogProps) {
-  const [billType, setBillType] = useState<BillType>('tax')
+  const [billType, setBillType] = useState<BillType>('original')
   const [file, setFile] = useState<Blob | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -57,7 +57,7 @@ export function InvoicePdfPreviewDialog({ invoice, open, onOpenChange }: Invoice
   }, [open, invoice, billType])
 
   useEffect(() => {
-    if (!open) setBillType('tax')
+    if (!open) setBillType('original')
   }, [open])
 
   const baseFilename = invoice ? invoicePdfFilename(invoice).replace(/\.pdf$/i, '') : 'invoice'

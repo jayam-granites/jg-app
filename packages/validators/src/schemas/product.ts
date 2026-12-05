@@ -13,6 +13,7 @@ export const CreateProductSchema = object({
         skuCode: pipe(string(), minLength(1, 'SKU code is required')),
         unitId: number('Unit is required'),
         secondaryUnitId: optional(nullable(number())),
+        secondaryUnitConversion: optional(nullable(number())),
         attributes: optional(
           array(
             object({
@@ -41,6 +42,7 @@ export const UpdateProductSchema = object({
         skuCode: pipe(string(), minLength(1, 'SKU code is required')),
         unitId: number('Unit is required'),
         secondaryUnitId: optional(nullable(number())),
+        secondaryUnitConversion: optional(nullable(number())),
         attributes: optional(
           array(
             object({
@@ -66,6 +68,7 @@ export type CreateProductFormData = {
     skuCode: string
     unitId: number
     secondaryUnitId?: number
+    secondaryUnitConversion?: number | null
     attributes?: { attributeId: number; attributeValueId: number }[]
   }[]
 }

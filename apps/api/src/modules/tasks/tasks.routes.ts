@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { vValidator } from '@hono/valibot-validator'
-import { CreateTaskSchema, UpdateTaskSchema } from '@jg-app/validators'
+import { AddTaskNoteSchema, CreateTaskSchema, UpdateTaskSchema } from '@jg-app/validators'
 import { parsePositiveId } from '#/lib/parse-id'
 import { tasksService } from './tasks.service'
 
@@ -22,6 +22,12 @@ export const tasksRoutes = new Hono()
     const id = parsePositiveId(c.req.param('id'))
     const data = await tasksService.update(id, c.req.valid('json'))
     return c.json({ data })
+  })
+  .post('/:id/notes', vValidator('json', AddTaskNoteSchema), async (c) => {
+    const id = parsePositiveId(c.req.param('id'))
+    const { notes } = c.req.valid('json')
+    const data = await tasksService.addNote(id, notes)
+    return c.json({ data }, 201)
   })
   .delete('/:id', async (c) => {
     const id = parsePositiveId(c.req.param('id'))

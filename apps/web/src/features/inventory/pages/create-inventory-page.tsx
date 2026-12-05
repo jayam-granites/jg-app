@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Copy, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import {
   type ProductVariantOption,
 } from '@/features/products/components/product-variant-combobox'
 import { useCreateInventoryBatch } from '../hooks/use-inventory'
+import { formatStockSummary, getStockMode, unitLabel } from '../inventory-stock'
 
 type SlabEntry = {
   id: string
@@ -71,6 +72,9 @@ export function CreateInventoryPage() {
   const [sellingPriceFrom, setSellingPriceFrom] = useState('')
   const [sellingPriceTo, setSellingPriceTo] = useState('')
   const [remarks, setRemarks] = useState('')
+  const [primaryQty, setPrimaryQty] = useState('')
+  const [secondaryQty, setSecondaryQty] = useState('')
+  const [conversionInput, setConversionInput] = useState('')
 
   const [slabs, setSlabs] = useState<SlabEntry[]>([emptySlab()])
   const [crackDialogOpen, setCrackDialogOpen] = useState(false)
@@ -151,7 +155,62 @@ export function CreateInventoryPage() {
     setCrackDialogOpen(false)
   }
 
+  const selectedVariant = useMemo(
+    () => variants.find((v) => String(v.id) === String(productVariantId)) ?? null,
+    [variants, productVariantId],
+  )
+  const stockMode = getStockMode(selectedVariant as any)
+  const primaryUnit = (selectedVariant as any)?.unit
+  const secondaryUnit = (selectedVariant as any)?.secondaryUnit
+  const variantConversion = Number((selectedVariant as any)?.secondaryUnitConversion ?? 0)
+  const effectiveConversion = variantConversion > 0 ? variantConversion : Number(conversionInput || 0)
+
+  const handleVariantChange = (value: string) => {
+    setProductVariantId(value)
+    setPrimaryQty('')
+    setSecondaryQty('')
+    setConversionInput('')
+    // keep slab rows; user may switch back
+  }
+
   const totalSqft = useMemo(() => slabs.reduce((sum, s) => sum + (s.sqft || 0), 0), [slabs])
+  const filledSlabsCount = useMemo(
+    () => slabs.filter((s) => s.length > 0 || s.width > 0 || s.thickness > 0 || s.serialNo.trim() !== '').length,
+    [slabs],
+  )
+
+  const handlePrimaryQtyChange = (value: string) => {
+    setPrimaryQty(value)
+    if (stockMode !== 'secondary') return
+    const p = Number(value)
+    if (value === '' || !Number.isFinite(p)) {
+      if (value === '') setSecondaryQty('')
+      return
+    }
+    if (effectiveConversion > 0) {
+      const sVal = p / effectiveConversion
+      setSecondaryQty(Number.isFinite(sVal) ? String(Number(sVal.toFixed(3))) : '')
+    }
+  }
+
+  const handleSecondaryQtyChange = (value: string) => {
+    setSecondaryQty(value)
+    if (stockMode !== 'secondary') return
+    const sVal = Number(value)
+    if (value === '' || !Number.isFinite(sVal)) {
+      if (value === '') setPrimaryQty('')
+      return
+    }
+    if (effectiveConversion > 0) {
+      const p = sVal * effectiveConversion
+      setPrimaryQty(Number.isFinite(p) ? String(Number(p.toFixed(3))) : '')
+    }
+  }
+
+  const totalQtyNumber = useMemo(() => {
+    if (stockMode === 'slab') return filledSlabsCount
+    return Number(primaryQty || 0)
+  }, [stockMode, filledSlabsCount, primaryQty])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -160,7 +219,38 @@ export function CreateInventoryPage() {
       return
     }
 
-    const payload = {
+    const normalizedSlabs = slabs
+      .filter((s) => s.length > 0 || s.width > 0 || s.thickness > 0 || s.serialNo.trim() !== '')
+      .map((s, i) => ({
+        serialNo: s.serialNo.trim() || `${batchNo}-S${i + 1}`,
+        length: s.length || undefined,
+        width: s.width || undefined,
+        thickness: s.thickness || undefined,
+        sqft: s.sqft || undefined,
+        isCrack: s.isCrack || undefined,
+        crackWidth: s.isCrack && s.crackWidth ? s.crackWidth : undefined,
+        crackHeight: s.isCrack && s.crackHeight ? s.crackHeight : undefined,
+        crackArea: s.isCrack && s.crackArea ? s.crackArea : undefined,
+      }))
+
+    if (stockMode === 'slab') {
+      if (normalizedSlabs.length === 0) {
+        alert('Add at least one slab')
+        return
+      }
+    } else {
+      const qty = Number(primaryQty)
+      if (!Number.isFinite(qty) || qty <= 0) {
+        alert(`Enter a valid quantity (${unitLabel(primaryUnit, 'primary unit')})`)
+        return
+      }
+      if (stockMode === 'secondary' && !effectiveConversion) {
+        alert('Secondary unit conversion is required (e.g. 1 Box = 5 Jali)')
+        return
+      }
+    }
+
+    const payload: any = {
       productVariantId: Number(productVariantId),
       batchNo: batchNo.trim() || undefined,
       buyingPrice: Number(buyingPrice),
@@ -168,23 +258,21 @@ export function CreateInventoryPage() {
       sellingPriceFrom: Number(sellingPriceFrom),
       sellingPriceTo: Number(sellingPriceTo),
       remarks: remarks.trim() || undefined,
-      slabs: slabs
-        .filter((s) => s.length > 0 || s.width > 0 || s.thickness > 0 || s.serialNo.trim() !== '')
-        .map((s, i) => ({
-          serialNo: s.serialNo.trim() || `${batchNo}-S${i + 1}`,
-          length: s.length || undefined,
-          width: s.width || undefined,
-          thickness: s.thickness || undefined,
-          sqft: s.sqft || undefined,
-          isCrack: s.isCrack || undefined,
-          crackWidth: s.isCrack && s.crackWidth ? s.crackWidth : undefined,
-          crackHeight: s.isCrack && s.crackHeight ? s.crackHeight : undefined,
-          crackArea: s.isCrack && s.crackArea ? s.crackArea : undefined,
-        })),
+    }
+
+    if (stockMode === 'slab') {
+      payload.slabs = normalizedSlabs
+      payload.totalQty = normalizedSlabs.length
+      payload.availableQty = normalizedSlabs.length
+      payload.slabCount = normalizedSlabs.length
+    } else {
+      const qty = Number(primaryQty)
+      payload.totalQty = qty
+      payload.availableQty = qty
     }
 
     try {
-      await createBatch.mutateAsync(payload as any)
+      await createBatch.mutateAsync(payload)
       navigate({ to: '/inventory' })
     } catch (err: any) {
       alert(err?.message || 'Failed to create inventory')
@@ -199,7 +287,7 @@ export function CreateInventoryPage() {
         </Button>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">New Inventory</h1>
-          <p className="text-sm text-muted-foreground">Create inventory batch with slabs</p>
+          <p className="text-sm text-muted-foreground">Create inventory batch (slabs or quantity based on product)</p>
         </div>
       </div>
 
@@ -213,7 +301,7 @@ export function CreateInventoryPage() {
                 id="inventory-product-variant"
                 variants={variants}
                 value={productVariantId}
-                onValueChange={setProductVariantId}
+                onValueChange={handleVariantChange}
               />
               <p className="text-xs text-muted-foreground">
                 Search by product, variant attributes or SKU.
@@ -248,9 +336,15 @@ export function CreateInventoryPage() {
           </div>
         </div>
 
+        {stockMode === 'slab' ? (
         <div className="rounded-lg border p-4 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold">Slabs</h3>
+            <div>
+              <h3 className="text-lg font-semibold">Slabs ({slabs.length})</h3>
+              <p className="text-xs text-muted-foreground">
+                {filledSlabsCount} with details
+              </p>
+            </div>
             <Button type="button" size="sm" variant="outline" onClick={addSlab}>
               <Plus className="mr-1 size-4" /> Add Slab
             </Button>
@@ -316,6 +410,83 @@ export function CreateInventoryPage() {
             </div>
           )}
         </div>
+        ) : (
+        <div className="rounded-lg border p-4 space-y-4">
+          <div>
+            <h3 className="text-lg font-semibold">Stock Quantity</h3>
+            <p className="text-xs text-muted-foreground">
+              {stockMode === 'secondary'
+                ? `Enter quantity in ${unitLabel(primaryUnit, 'primary unit')} or ${unitLabel(secondaryUnit, 'secondary unit')}. Totals sync automatically.`
+                : `Enter total quantity in ${unitLabel(primaryUnit, 'primary unit')}.`}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="space-y-1">
+              <Label>Quantity ({unitLabel(primaryUnit, 'Unit')}) *</Label>
+              <Input
+                type="number"
+                step="0.001"
+                min="0"
+                value={primaryQty}
+                onChange={(e) => handlePrimaryQtyChange(e.target.value)}
+                placeholder={`e.g. 100 ${unitLabel(primaryUnit, '')}`.trim()}
+              />
+            </div>
+            {stockMode === 'secondary' && (
+              <>
+                <div className="space-y-1">
+                  <Label>Quantity ({unitLabel(secondaryUnit, 'Secondary Unit')})</Label>
+                  <Input
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    value={secondaryQty}
+                    onChange={(e) => handleSecondaryQtyChange(e.target.value)}
+                    placeholder={`e.g. 20 ${unitLabel(secondaryUnit, '')}`.trim()}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Conversion (1 {unitLabel(secondaryUnit, 'secondary')} = ? {unitLabel(primaryUnit, 'primary')})</Label>
+                  <Input
+                    type="number"
+                    step="0.001"
+                    min="0.001"
+                    value={variantConversion > 0 ? String(variantConversion) : conversionInput}
+                    onChange={(e) => {
+                      setConversionInput(e.target.value)
+                      // recompute secondary from primary when conversion changes
+                      const conv = Number(e.target.value)
+                      const p = Number(primaryQty)
+                      if (conv > 0 && Number.isFinite(p) && primaryQty !== '') {
+                        setSecondaryQty(String(Number((p / conv).toFixed(3))))
+                      }
+                    }}
+                    disabled={variantConversion > 0}
+                    placeholder="e.g. 5"
+                  />
+                  {variantConversion > 0 ? (
+                    <p className="text-xs text-muted-foreground">Using product variant conversion.</p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Set conversion to auto-sync units.</p>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          <div className="rounded-md bg-muted/40 px-3 py-2 text-sm">
+            <span className="text-muted-foreground">Total stock: </span>
+            <span className="font-medium">
+              {formatStockSummary({
+                mode: stockMode,
+                totalQty: totalQtyNumber,
+                primaryUnit,
+                secondaryUnit,
+                secondaryUnitConversion: effectiveConversion,
+              })}
+            </span>
+          </div>
+        </div>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => navigate({ to: '/inventory' })}>Cancel</Button>

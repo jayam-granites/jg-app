@@ -8,6 +8,10 @@ export const productRoutes = new Hono()
     const products = await productService.getAll()
     return c.json({ data: products })
   })
+  .get('/stock-summary', async (c) => {
+    const data = await productService.getStockSummary()
+    return c.json({ data })
+  })
   .get('/:id', async (c) => {
     const id = Number(c.req.param('id'))
     const product = await productService.getById(id)

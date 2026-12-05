@@ -18,12 +18,14 @@ import {
 } from '../hooks/use-create-product'
 import { buildSkuBase, formatSku, type SkuAttribute } from '@jg-app/shared'
 import { useCategories, useCreateCategory } from '@/features/masters/hooks/use-masters'
+import { UnitCombobox } from './unit-combobox'
 
 type VariantAttr = { attributeId: number; attributeValueId: number; id?: number }
 export type VariantForm = {
   skuCode: string
   unitId: number
   secondaryUnitId?: number | null
+  secondaryUnitConversion?: number | null
   attributes: VariantAttr[]
   id?: number
 }
@@ -99,11 +101,13 @@ export function ProductForm({
   const [selectedValues, setSelectedValues] = useState<Record<number, number[]>>({})
   const [defaultUnitId, setDefaultUnitId] = useState<number>(0)
   const [defaultSecondaryUnitId, setDefaultSecondaryUnitId] = useState<number>(0)
+  const [defaultSecondaryUnitConversion, setDefaultSecondaryUnitConversion] = useState('')
 
   const [manualOpen, setManualOpen] = useState(false)
   const [manualSku, setManualSku] = useState('')
   const [manualUnitId, setManualUnitId] = useState<number>(0)
   const [manualSecondaryUnitId, setManualSecondaryUnitId] = useState<number>(0)
+  const [manualSecondaryUnitConversion, setManualSecondaryUnitConversion] = useState('')
   const [manualAttrs, setManualAttrs] = useState<Record<number, number>>({})
   const [editIdx, setEditIdx] = useState<number | null>(null)
 
@@ -155,6 +159,7 @@ export function ProductForm({
       skuCode: formatSku(buildSkuBase(name, skuAttributesFor(combo)), existingCount + i + 1),
       unitId: defaultUnitId,
       secondaryUnitId: defaultSecondaryUnitId || null,
+      secondaryUnitConversion: defaultSecondaryUnitId && defaultSecondaryUnitConversion ? Number(defaultSecondaryUnitConversion) : null,
       attributes: combo,
     }))
 
@@ -190,6 +195,7 @@ export function ProductForm({
                 skuCode: manualSku,
                 unitId: manualUnitId,
                 secondaryUnitId: manualSecondaryUnitId || null,
+                secondaryUnitConversion: manualSecondaryUnitId && manualSecondaryUnitConversion ? Number(manualSecondaryUnitConversion) : null,
                 attributes: attrs,
               }
             : v,
@@ -202,6 +208,7 @@ export function ProductForm({
           skuCode: manualSku,
           unitId: manualUnitId,
           secondaryUnitId: manualSecondaryUnitId || null,
+          secondaryUnitConversion: manualSecondaryUnitId && manualSecondaryUnitConversion ? Number(manualSecondaryUnitConversion) : null,
           attributes: attrs,
         },
       ])
@@ -214,6 +221,7 @@ export function ProductForm({
     setManualSku('')
     setManualUnitId(0)
     setManualSecondaryUnitId(0)
+    setManualSecondaryUnitConversion('')
     setManualAttrs({})
     setEditIdx(null)
     setManualOpen(false)
@@ -232,6 +240,7 @@ export function ProductForm({
     setManualAttrs(attrMap)
     setManualUnitId(v.unitId)
     setManualSecondaryUnitId(v.secondaryUnitId ?? 0)
+    setManualSecondaryUnitConversion(v.secondaryUnitConversion != null ? String(v.secondaryUnitConversion) : '')
     setManualSku(v.skuCode)
     setEditIdx(index)
     setManualOpen(true)
@@ -288,6 +297,7 @@ export function ProductForm({
         skuCode: v.skuCode,
         unitId: v.unitId,
         secondaryUnitId: v.secondaryUnitId ?? null,
+        secondaryUnitConversion: v.secondaryUnitId ? (v.secondaryUnitConversion ?? null) : null,
         attributes: v.attributes
           .filter((a) => a.attributeId > 0 && a.attributeValueId > 0)
           .map((a) => ({
@@ -449,53 +459,42 @@ export function ProductForm({
               ) : (
                 <>
                   {/* Default and secondary units */}
-                  <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+                  <div className="grid max-w-2xl gap-4 sm:grid-cols-3">
                     <div className="space-y-2">
                       <Label className="text-sm font-medium">Default Unit *</Label>
-                      <Select
+                      <UnitCombobox
+                        units={units as any}
                         value={defaultUnitId ? String(defaultUnitId) : ''}
                         onValueChange={(v) => setDefaultUnitId(Number(v))}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select unit" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {units.map((u: any) => (
-                            <SelectItem key={u.id} value={String(u.id)}>
-                              {u.code} - {u.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        placeholder="Select unit"
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label className="text-sm font-medium">Secondary Unit</Label>
-                      <Select
-                        value={
-                          defaultSecondaryUnitId ? String(defaultSecondaryUnitId) : 'none'
-                        }
-                        onValueChange={(v) =>
-                          setDefaultSecondaryUnitId(v === 'none' ? 0 : Number(v))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select secondary unit" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">None (optional)</SelectItem>
-                          {units
-                            .filter((u: any) => u.id !== defaultUnitId)
-                            .map((u: any) => (
-                              <SelectItem key={u.id} value={String(u.id)}>
-                                {u.code} - {u.name}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
+                      <UnitCombobox
+                        units={units as any}
+                        value={defaultSecondaryUnitId ? String(defaultSecondaryUnitId) : 'none'}
+                        onValueChange={(v) => setDefaultSecondaryUnitId(v === 'none' ? 0 : Number(v))}
+                        placeholder="Select secondary unit"
+                        excludeId={defaultUnitId || null}
+                        allowNone
+                        noneLabel="None (optional)"
+                      />
                     </div>
-                    <p className="text-xs text-muted-foreground sm:col-span-2">
-                      Default unit is used for quantity and rate. Secondary unit is optional
-                      (e.g. sqft with slabs).
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Conversion</Label>
+                      <Input
+                        type="number"
+                        step="0.001"
+                        min="0"
+                        value={defaultSecondaryUnitConversion}
+                        onChange={(e) => setDefaultSecondaryUnitConversion(e.target.value)}
+                        placeholder={defaultSecondaryUnitId ? '1 box = ? pcs' : 'Select secondary unit'}
+                        disabled={!defaultSecondaryUnitId}
+                      />
+                    </div>
+                    <p className="text-xs text-muted-foreground sm:col-span-3">
+                      Default unit is used for quantity and rate. Secondary unit is optional. Set conversion for unit-mode products (e.g. 1 Box = 5 Jali).
                     </p>
                   </div>
 
@@ -599,6 +598,9 @@ export function ProductForm({
                           {hasSecondaryUnits && (
                             <TableCell className="py-2 text-sm">
                               {secondaryUnit?.code ?? '—'}
+                              {v.secondaryUnitConversion != null && v.secondaryUnitConversion !== ('' as any) && (
+                                <span className="ml-1 text-xs text-muted-foreground">×{Number(v.secondaryUnitConversion)}</span>
+                              )}
                             </TableCell>
                           )}
                           <TableCell className="py-2 text-right">
@@ -678,7 +680,7 @@ export function ProductForm({
                   </div>
                 )}
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="space-y-2">
                     <Label>SKU Code *</Label>
                     <div className="flex gap-2">
@@ -703,46 +705,36 @@ export function ProductForm({
                   </div>
                   <div className="space-y-2">
                     <Label>Unit *</Label>
-                    <Select
+                    <UnitCombobox
+                      units={units as any}
                       value={manualUnitId ? String(manualUnitId) : ''}
                       onValueChange={(v) => setManualUnitId(Number(v))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select unit" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {units.map((u: any) => (
-                          <SelectItem key={u.id} value={String(u.id)}>
-                            {u.code} - {u.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      placeholder="Select unit"
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label>Secondary Unit</Label>
-                    <Select
-                      value={
-                        manualSecondaryUnitId ? String(manualSecondaryUnitId) : 'none'
-                      }
-                      onValueChange={(v) =>
-                        setManualSecondaryUnitId(v === 'none' ? 0 : Number(v))
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select secondary unit" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">None (optional)</SelectItem>
-                        {units
-                          .filter((u: any) => u.id !== manualUnitId)
-                          .map((u: any) => (
-                            <SelectItem key={u.id} value={String(u.id)}>
-                              {u.code} - {u.name}
-                            </SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
+                    <UnitCombobox
+                      units={units as any}
+                      value={manualSecondaryUnitId ? String(manualSecondaryUnitId) : 'none'}
+                      onValueChange={(v) => setManualSecondaryUnitId(v === 'none' ? 0 : Number(v))}
+                      placeholder="Select secondary unit"
+                      excludeId={manualUnitId || null}
+                      allowNone
+                      noneLabel="None (optional)"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Conversion</Label>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      value={manualSecondaryUnitConversion}
+                      onChange={(e) => setManualSecondaryUnitConversion(e.target.value)}
+                      placeholder={manualSecondaryUnitId ? '1 sec = ? primary' : 'Select secondary unit'}
+                      disabled={!manualSecondaryUnitId}
+                    />
                   </div>
                 </div>
 

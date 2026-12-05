@@ -60,4 +60,12 @@ export const tasksRepository = {
       data: { ...rest, ...(dueDate ? { dueDate: new Date(dueDate) } : {}) },
     })
   },
+
+  async updateNotes(id: number, notes: string) {
+    return prisma.task.update({
+      where: { id },
+      data: { notes },
+      include: relationIncludes,
+    })
+  },
 }

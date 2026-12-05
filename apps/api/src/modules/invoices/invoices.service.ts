@@ -1,7 +1,7 @@
 import { invoicesRepository } from './invoices.repository'
 import { brokersRepository } from '../brokers/brokers.repository'
 import { settingsService } from '../settings/settings.service'
-import { NotFoundError, ValidationError } from '#/lib/errors'
+import { ForbiddenError, NotFoundError, ValidationError } from '#/lib/errors'
 import { type InvoiceNumberScope, roundInvoiceSqft } from '@jg-app/shared'
 
 type InvoiceItemInput = {
@@ -54,6 +54,7 @@ function calculateTotals(data: {
   gstPercent?: number
   loadingRate?: number
   loadingAmount?: number
+  loadingAdjustment?: number | null
   transport?: TransportInput
   receivedAmount?: number
 }) {
@@ -62,7 +63,12 @@ function calculateTotals(data: {
   const loadingSqft = data.items
     .filter((item) => item.isLoadingApplicable !== false)
     .reduce((sum, item) => sum + item.qty, 0)
-  const loadingAmount = round2(data.loadingAmount ?? (data.loadingRate ?? 0) * loadingSqft)
+  const loadingAutoAmount = round2((data.loadingRate ?? 0) * loadingSqft)
+  const hasLoadingOverride = data.loadingAdjustment != null
+  const loadingAmount = round2(
+    hasLoadingOverride ? (data.loadingAdjustment as number) : (data.loadingAmount ?? loadingAutoAmount),
+  )
+  const loadingAdjustment = hasLoadingOverride ? round2(data.loadingAdjustment as number) : undefined
 
   const transportAmount = round2(data.transport?.amount ?? 0)
   const totalBeforeTax = round2(subtotal + loadingAmount + transportAmount)
@@ -85,6 +91,7 @@ function calculateTotals(data: {
   return {
     subtotal,
     loadingAmount,
+    loadingAdjustment,
     transportAmount,
     taxableAmount,
     cgstAmount,
@@ -125,6 +132,7 @@ export const invoicesService = {
     gstPercent?: number
     loadingRate?: number
     loadingAmount?: number
+    loadingAdjustment?: number | null
     receivedAmount?: number
     paymentMethod?: string
     discountAmount?: number
@@ -166,6 +174,7 @@ export const invoicesService = {
       gstPercent: invoiceType === 'gst' ? (data.gstPercent ?? 18) : undefined,
       loadingRate: data.loadingRate,
       loadingAmount: totals.loadingAmount,
+      loadingAdjustment: totals.loadingAdjustment,
       receivedAmount: totals.receivedAmount,
       balanceAmount: totals.balanceAmount,
       paymentMethod: data.paymentMethod,
@@ -224,9 +233,83 @@ export const invoicesService = {
     return await this.getById(invoice.id)
   },
 
+  /**
+   * Header/close-sale update used by sales users. Structural edits (items,
+   * transport, totals, customer) are rejected here and must go through `edit`,
+   * which is role-gated to admins and super admins at the route layer.
+   */
   async update(
     id: number,
     data: {
+      status?: string
+      dueDate?: string
+      discountAmount?: number
+      receivedAmount?: number
+      paymentMethod?: string
+      accountId?: number
+      balanceAmount?: number
+      remarks?: string
+      // Structural fields are accepted by the shared validator but must not be
+      // applied through this endpoint.
+      customerId?: number
+      invoiceDate?: string
+      invoiceType?: 'normal' | 'gst'
+      gstNumber?: string
+      isGst?: boolean
+      isHalfGst?: boolean
+      isTaxInclusive?: boolean
+      gstPercent?: number
+      loadingRate?: number
+      loadingAmount?: number
+      loadingAdjustment?: number | null
+      subtotal?: number
+      taxableAmount?: number
+      cgstAmount?: number
+      sgstAmount?: number
+      igstAmount?: number
+      totalTaxAmount?: number
+      roundOffAmount?: number
+      grandTotal?: number
+      transport?: TransportInput | null
+      items?: InvoiceItemInput[]
+    },
+  ) {
+    if (
+      data.items !== undefined ||
+      data.transport !== undefined ||
+      data.customerId !== undefined ||
+      data.invoiceDate !== undefined
+    ) {
+      throw new ForbiddenError('Editing saved invoice details requires admin access')
+    }
+
+    const invoice = await this.getById(id)
+    if (invoice.status === 'CANCELLED') {
+      throw new ValidationError('Cancelled invoices cannot be edited')
+    }
+
+    const dbData: Record<string, unknown> = {}
+    for (const field of [
+      'status',
+      'discountAmount',
+      'receivedAmount',
+      'paymentMethod',
+      'accountId',
+      'balanceAmount',
+      'remarks',
+    ] as const) {
+      if (data[field] !== undefined) dbData[field] = data[field]
+    }
+    if (data.dueDate) dbData.dueDate = new Date(data.dueDate)
+
+    return invoicesRepository.update(id, dbData)
+  },
+
+  async edit(
+    id: number,
+    data: {
+      customerId?: number
+      invoiceDate?: string
       status?: string
       dueDate?: string
       invoiceType?: 'normal' | 'gst'
@@ -237,6 +320,7 @@ export const invoicesService = {
       gstPercent?: number
       loadingRate?: number
       loadingAmount?: number
+      loadingAdjustment?: number | null
       receivedAmount?: number
       paymentMethod?: string
       accountId?: number
@@ -250,18 +334,51 @@ export const invoicesService = {
       roundOffAmount?: number
       grandTotal?: number
       remarks?: string
+      transport?: TransportInput | null
+      items?: InvoiceItemInput[]
     },
   ) {
     const invoice = await this.getById(id)
-    const dbData: Record<string, unknown> = { ...data }
+    if (invoice.status === 'CANCELLED') {
+      throw new ValidationError('Cancelled invoices cannot be edited')
+    }
+
+    const dbData: Record<string, unknown> = {}
+    const scalarFields = [
+      'status',
+      'isTaxInclusive',
+      'gstPercent',
+      'loadingRate',
+      'loadingAdjustment',
+      'paymentMethod',
+      'accountId',
+      'discountAmount',
+      'subtotal',
+      'taxableAmount',
+      'cgstAmount',
+      'sgstAmount',
+      'igstAmount',
+      'totalTaxAmount',
+      'roundOffAmount',
+      'grandTotal',
+      'remarks',
+    ] as const
+    for (const field of scalarFields) {
+      if (data[field] !== undefined) dbData[field] = data[field]
+    }
+
+    if (data.customerId !== undefined) dbData.customerId = data.customerId
+    if (data.invoiceDate) dbData.invoiceDate = new Date(data.invoiceDate)
     if (data.dueDate) dbData.dueDate = new Date(data.dueDate)
 
-    const nextType = data.invoiceType ?? (data.isGst !== undefined ? (data.isGst ? 'gst' : 'normal') : undefined)
+    const nextType =
+      data.invoiceType ?? (data.isGst !== undefined ? (data.isGst ? 'gst' : 'normal') : undefined)
     if (nextType) {
       dbData.invoiceType = nextType
       dbData.isGst = nextType === 'gst'
       if (nextType === 'normal') dbData.gstNumber = null
     }
+    if (data.isHalfGst !== undefined) dbData.isHalfGst = data.isHalfGst
     if (data.gstNumber !== undefined) {
       const gstNumber = data.gstNumber.trim().toUpperCase() || null
       if ((nextType ?? invoice.invoiceType) === 'gst' && (!gstNumber || !GSTIN_PATTERN.test(gstNumber))) {
@@ -270,32 +387,189 @@ export const invoicesService = {
       dbData.gstNumber = gstNumber
     }
 
+    const receivedAmount =
+      data.receivedAmount !== undefined
+        ? round2(data.receivedAmount)
+        : round2(Number(invoice.receivedAmount ?? 0))
+
+    // A closed sale stores its adjustment as a discount, so the amount still
+    // payable is the grand total minus any discount. Editing must not reopen a
+    // fully paid invoice just because the grand total still includes that discount.
+    const discountAmount = round2(
+      data.discountAmount ?? (invoice.discountAmount != null ? Number(invoice.discountAmount) : 0),
+    )
+
+    const items = data.items?.map((item) => {
+      const qty = roundInvoiceSqft(item.qty)
+      return {
+        ...item,
+        qty,
+        amount: round2(qty * item.rate - (item.discountAmount ?? 0)),
+      }
+    })
+
+    const existingTransport = invoice.invoiceTransports[0]
+    const nextTransport: TransportInput | undefined =
+      data.transport === null
+        ? undefined
+        : (data.transport ??
+          (existingTransport
+            ? {
+                transportProviderId: existingTransport.transportProviderId,
+                transportDate: existingTransport.transportDate
+                  ? existingTransport.transportDate.toISOString()
+                  : undefined,
+                vehicleNumber: existingTransport.vehicleNumber ?? undefined,
+                fromLocation: existingTransport.fromLocation ?? undefined,
+                toLocation: existingTransport.toLocation ?? undefined,
+                amount: Number(existingTransport.amount),
+                remarks: existingTransport.remarks ?? undefined,
+              }
+            : undefined))
+
+    if (items) {
+      if (items.length === 0) {
+        throw new ValidationError('At least one item is required')
+      }
+      const totals = calculateTotals({
+        items,
+        isGst: (nextType ?? invoice.invoiceType) === 'gst',
+        isHalfGst: data.isHalfGst ?? Boolean(invoice.isHalfGst),
+        gstPercent:
+          data.gstPercent ?? (invoice.gstPercent != null ? Number(invoice.gstPercent) : 18),
+        loadingRate:
+          data.loadingRate ?? (invoice.loadingRate != null ? Number(invoice.loadingRate) : 0),
+        loadingAmount: data.loadingAmount,
+        loadingAdjustment:
+          data.loadingAdjustment !== undefined
+            ? data.loadingAdjustment
+            : invoice.loadingAdjustment != null
+              ? Number(invoice.loadingAdjustment)
+              : undefined,
+        transport: nextTransport,
+        receivedAmount,
+      })
+      const payableAmount = round2(totals.grandTotal - discountAmount)
+      const balanceAmount = round2(Math.max(0, payableAmount - totals.receivedAmount))
+      const paymentStatus =
+        totals.receivedAmount <= 0 ? 'PENDING' : balanceAmount <= 0.01 ? 'PAID' : 'PARTIAL_PAID'
+      Object.assign(dbData, {
+        subtotal: totals.subtotal,
+        loadingAmount: totals.loadingAmount,
+        taxableAmount: totals.taxableAmount,
+        cgstAmount: totals.cgstAmount,
+        sgstAmount: totals.sgstAmount,
+        igstAmount: 0,
+        totalTaxAmount: totals.totalTaxAmount,
+        roundOffAmount: totals.roundOffAmount,
+        grandTotal: totals.grandTotal,
+        receivedAmount: totals.receivedAmount,
+        balanceAmount,
+        status: paymentStatus,
+      })
+      dbData.items = {
+        updateMany: {
+          where: { isActive: true },
+          data: { isActive: false },
+        },
+        create: items.map((item) => ({
+          itemType: (item.itemType ?? 'PRODUCT') as any,
+          productVariantId: item.productVariantId ?? null,
+          description: item.description ?? null,
+          unitId: item.unitId ?? null,
+          secondaryUnitId: item.secondaryUnitId ?? null,
+          qty: item.qty,
+          slabCount: item.slabCount ?? null,
+          isLoadingApplicable: item.isLoadingApplicable ?? true,
+          rate: item.rate,
+          discountAmount: item.discountAmount ?? null,
+          taxPercent: item.taxPercent ?? null,
+          taxAmount: item.taxAmount ?? null,
+          amount: item.amount ?? 0,
+          remarks: item.remarks ?? null,
+        })),
+      }
+    }
+
+    if (data.transport !== undefined) {
+      dbData.invoiceTransports =
+        data.transport === null
+          ? {
+              updateMany: {
+                where: { isActive: true },
+                data: { isActive: false },
+              },
+            }
+          : {
+              updateMany: {
+                where: { isActive: true },
+                data: { isActive: false },
+              },
+              create: {
+                transportProviderId: data.transport.transportProviderId,
+                transportDate: data.transport.transportDate
+                  ? new Date(data.transport.transportDate)
+                  : new Date(),
+                vehicleNumber: data.transport.vehicleNumber ?? null,
+                fromLocation: data.transport.fromLocation ?? null,
+                toLocation: data.transport.toLocation ?? null,
+                amount: data.transport.amount,
+                remarks: data.transport.remarks ?? null,
+              },
+            }
+    }
+
     if (data.receivedAmount !== undefined) {
-      const grandTotal = round2(Number(data.grandTotal ?? invoice.grandTotal ?? 0))
-      const receivedAmount = round2(data.receivedAmount)
+      const grandTotal = round2(Number(dbData.grandTotal ?? data.grandTotal ?? invoice.grandTotal ?? 0))
+      const received = round2(data.receivedAmount)
       const prevReceived = round2(Number(invoice.receivedAmount ?? 0))
-      const balanceAmount = round2(grandTotal - receivedAmount)
-      dbData.receivedAmount = receivedAmount
+      const balanceAmount = round2(Math.max(0, grandTotal - discountAmount - received))
+      dbData.receivedAmount = received
       dbData.balanceAmount = balanceAmount
       dbData.status =
-        receivedAmount <= 0 ? 'PENDING' : balanceAmount <= 0.01 ? 'PAID' : 'PARTIAL_PAID'
+        received <= 0 ? 'PENDING' : balanceAmount <= 0.01 ? 'PAID' : 'PARTIAL_PAID'
 
-      if ((data as any).accountId || invoice.accountId) {
-        const diff = round2(receivedAmount - prevReceived)
+      if (data.accountId || invoice.accountId) {
+        const diff = round2(received - prevReceived)
         if (diff > 0) {
           try {
             const { accountsService } = await import('../accounts/accounts.service')
-            await accountsService.applyInvoicePayment((data as any).accountId || invoice.accountId, id, diff)
+            await accountsService.applyInvoicePayment(
+              data.accountId || (invoice.accountId as number),
+              id,
+              diff,
+            )
           } catch (err) {
             // ignore
           }
         }
       }
-    } else if ((data as any).accountId !== undefined) {
-      dbData.accountId = (data as any).accountId
+    } else if (data.accountId !== undefined) {
+      dbData.accountId = data.accountId
     }
 
     return invoicesRepository.update(id, dbData)
+  },
+
+  async cancel(id: number) {
+    const invoice = await this.getById(id)
+    if (invoice.status === 'CANCELLED') return invoice
+
+    for (const payment of invoice.payments) {
+      if (payment.accountId == null) continue
+      try {
+        const { accountsService } = await import('../accounts/accounts.service')
+        await accountsService.revertInvoicePayment(
+          payment.accountId,
+          id,
+          Number(payment.amount),
+        )
+      } catch (err) {
+        // ignore
+      }
+    }
+
+    return invoicesRepository.update(id, { status: 'CANCELLED' })
   },
 
   async recordPayment(
@@ -309,6 +583,9 @@ export const invoicesService = {
     },
   ) {
     const invoice = await this.getById(invoiceId)
+    if (invoice.status === 'CANCELLED') {
+      throw new ValidationError('Cannot record a payment on a cancelled invoice')
+    }
     const amount = round2(Number(data.amount))
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new ValidationError('Payment amount must be greater than 0')
@@ -366,7 +643,8 @@ export const invoicesService = {
     await invoicesRepository.deletePayment(invoiceId, paymentId)
     const updated = await this.recalculateFinancials(invoiceId)
 
-    if (payment.accountId != null) {
+    // Cancelling an invoice already reverted its payments from the account balance.
+    if (invoice.status !== 'CANCELLED' && payment.accountId != null) {
       try {
         const { accountsService } = await import('../accounts/accounts.service')
         await accountsService.revertInvoicePayment(payment.accountId, invoiceId, Number(payment.amount))
@@ -388,7 +666,13 @@ export const invoicesService = {
     const grandTotal = round2(Number(invoice.grandTotal ?? 0))
     const balanceAmount = round2(grandTotal - receivedAmount)
     const status =
-      receivedAmount <= 0 ? 'PENDING' : balanceAmount <= 0.01 ? 'PAID' : 'PARTIAL_PAID'
+      invoice.status === 'CANCELLED'
+        ? 'CANCELLED'
+        : receivedAmount <= 0
+          ? 'PENDING'
+          : balanceAmount <= 0.01
+            ? 'PAID'
+            : 'PARTIAL_PAID'
     const latestPayment = invoice.payments[invoice.payments.length - 1]
 
     return invoicesRepository.update(invoiceId, {

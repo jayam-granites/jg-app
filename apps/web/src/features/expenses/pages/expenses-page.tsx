@@ -28,6 +28,10 @@ import { formatDate, formatMonth } from '@/lib/date'
 import dayjs from '@/lib/dayjs'
 import { api } from '@/lib/api'
 import { htmlToText } from '@/lib/html'
+import { CategoryCombobox } from '@/features/masters/components/category-combobox'
+import { Check, ChevronsUpDown } from 'lucide-react'
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 type DatePeriod = 'all' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom'
 
@@ -41,6 +45,104 @@ type ExpenseRow = {
   remarks: string | null
   isPaid: boolean
   isActive: boolean
+}
+
+export function ExpenseScheduleCombobox({
+  schedules,
+  value,
+  onValueChange,
+}: {
+  schedules: readonly { id: number; title: string }[]
+  value: string
+  onValueChange: (v: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+
+  const options = useMemo(
+    () =>
+      schedules.map((s) => ({
+        id: String(s.id),
+        label: s.title,
+      })),
+    [schedules],
+  )
+
+  const filteredOptions = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return options
+    return options.filter((o) => o.label.toLowerCase().includes(q))
+  }, [options, search])
+
+  const isNone = !value
+  const selected = options.find((o) => o.id === value)
+  const displayLabel = isNone ? 'None (one-time expense)' : selected?.label ?? 'None (one-time expense)'
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (!nextOpen) setSearch('')
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          id="expense-schedule"
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className={cn('w-full justify-between font-normal', isNone && 'text-muted-foreground')}
+        >
+          <span className="truncate">{displayLabel}</span>
+          <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+        <Command shouldFilter={false}>
+          <CommandInput placeholder="Search schedule..." value={search} onValueChange={setSearch} />
+          <CommandList>
+            {filteredOptions.length === 0 && search.trim().length > 0 ? (
+              <div className="py-6 text-center text-sm text-muted-foreground">No matching schedule.</div>
+            ) : (
+              <CommandGroup>
+                <CommandItem
+                  key="none"
+                  value="none"
+                  onSelect={() => {
+                    onValueChange('')
+                    setOpen(false)
+                    setSearch('')
+                  }}
+                >
+                  <Check className={cn('mr-2 size-4 shrink-0', isNone ? 'opacity-100' : 'opacity-0')} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">None (one-time expense)</span>
+                </CommandItem>
+                {filteredOptions.map((o) => (
+                  <CommandItem
+                    key={o.id}
+                    value={o.id}
+                    onSelect={() => {
+                      onValueChange(o.id)
+                      setOpen(false)
+                      setSearch('')
+                    }}
+                  >
+                    <Check
+                      className={cn('mr-2 size-4 shrink-0', value === o.id ? 'opacity-100' : 'opacity-0')}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 export function ExpensesPage() {
@@ -325,14 +427,6 @@ export function ExpensesPage() {
 
   const isEditing = !!editingItem
 
-  const handleCategoryChange = (value: string) => {
-    if (value === '__add__') {
-      setIsAddingCategory(true)
-      return
-    }
-    setCategoryId(value)
-  }
-
   const saveNewCategory = async () => {
     const name = newCategoryName.trim()
     if (name.length < 2) {
@@ -537,21 +631,20 @@ export function ExpensesPage() {
                 <Label htmlFor="expense-category" className="text-sm font-semibold">
                   Category <span className="text-destructive">*</span>
                 </Label>
-                <Select value={categoryId} onValueChange={handleCategoryChange}>
-                  <SelectTrigger className={cn(errors.categoryId && 'border-destructive')}>
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c: any) => (
-                      <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
-                    ))}
-                    <SelectItem value="__add__">
-                      <span className="flex items-center gap-1">
-                        <Plus className="size-3.5" /> Add new category
-                      </span>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                <CategoryCombobox
+                  id="expense-category"
+                  categories={categories as any}
+                  value={categoryId}
+                  onValueChange={(v) => {
+                    setCategoryId(v)
+                  }}
+                  placeholder="Select category"
+                  onAddNew={() => {
+                    setIsAddingCategory(true)
+                    setNewCategoryName('')
+                  }}
+                  addNewLabel="Add new category"
+                />
                 {isAddingCategory && (
                   <div className="mt-2 space-y-2 rounded-lg border bg-muted/20 p-3">
                     <Label className="text-xs">New Expense Category</Label>
@@ -606,16 +699,11 @@ export function ExpensesPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="expense-schedule" className="text-sm font-semibold">Schedule</Label>
-                <Select value={expenseScheduleId} onValueChange={setExpenseScheduleId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="None (one-time expense)" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {schedules.map((s: any) => (
-                      <SelectItem key={s.id} value={String(s.id)}>{s.title}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ExpenseScheduleCombobox
+                  schedules={schedules as any}
+                  value={expenseScheduleId}
+                  onValueChange={setExpenseScheduleId}
+                />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { vValidator } from '@hono/valibot-validator'
-import { CreateInventoryBatchSchema, CreateInventorySlabSchema, CreateInventorySlabsSchema, UpdateInventoryBatchSchema, UpdateInventorySlabSchema } from '@jg-app/validators'
+import { AdjustInventoryBatchSchema, CreateInventoryBatchSchema, CreateInventorySlabSchema, CreateInventorySlabsSchema, UpdateInventoryBatchSchema, UpdateInventorySlabSchema } from '@jg-app/validators'
 import { inventoryService } from './inventory.service'
 
 export const inventoryRoutes = new Hono()
@@ -11,6 +11,10 @@ export const inventoryRoutes = new Hono()
   .get('/available', async (c) => {
     const batches = await inventoryService.getAvailable()
     return c.json({ data: batches })
+  })
+  .get('/valuation', async (c) => {
+    const valuation = await inventoryService.getStockValuation()
+    return c.json({ data: valuation })
   })
   .get('/variants/:variantId', async (c) => {
     const variantId = Number(c.req.param('variantId'))
@@ -41,6 +45,12 @@ export const inventoryRoutes = new Hono()
     const id = Number(c.req.param('id'))
     const data = c.req.valid('json')
     const batch = await inventoryService.updateBatch(id, data as any)
+    return c.json({ data: batch })
+  })
+  .post('/batches/:id/adjust', vValidator('json', AdjustInventoryBatchSchema), async (c) => {
+    const id = Number(c.req.param('id'))
+    const data = c.req.valid('json')
+    const batch = await inventoryService.adjustBatch(id, data as any)
     return c.json({ data: batch })
   })
   .put('/slabs/:id', vValidator('json', UpdateInventorySlabSchema), async (c) => {

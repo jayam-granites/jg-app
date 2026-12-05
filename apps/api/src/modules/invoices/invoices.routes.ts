@@ -6,9 +6,10 @@ import {
   CreateInvoiceSchema,
   UpdateInvoiceSchema,
 } from '@jg-app/validators'
+import { requireRole, type AuthEnvironment } from '#/middleware/authorization'
 import { invoicesService } from './invoices.service'
 
-export const invoicesRoutes = new Hono()
+export const invoicesRoutes = new Hono<AuthEnvironment>()
   .get('/', async (c) => {
     const type = c.req.query('type')
     const data = await invoicesService.getAll(type === 'gst' || type === 'normal' ? type : undefined)
@@ -32,6 +33,17 @@ export const invoicesRoutes = new Hono()
     const id = Number(c.req.param('id'))
     const body = c.req.valid('json')
     const data = await invoicesService.update(id, body)
+    return c.json({ data })
+  })
+  .put('/:id/edit', requireRole('admin', 'superadmin'), vValidator('json', UpdateInvoiceSchema), async (c) => {
+    const id = Number(c.req.param('id'))
+    const body = c.req.valid('json')
+    const data = await invoicesService.edit(id, body)
+    return c.json({ data })
+  })
+  .post('/:id/cancel', async (c) => {
+    const id = Number(c.req.param('id'))
+    const data = await invoicesService.cancel(id)
     return c.json({ data })
   })
   .post('/:id/payments', vValidator('json', CreateInvoicePaymentSchema), async (c) => {

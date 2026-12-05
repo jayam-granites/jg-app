@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { client } from '@/lib/api'
-import type { CreateInventoryBatchFormData, UpdateInventoryBatchFormData, UpdateInventorySlabFormData } from '@jg-app/validators'
+import type { StockValuationData } from '@jg-app/shared'
+import type { AdjustInventoryBatchFormData, CreateInventoryBatchFormData, UpdateInventoryBatchFormData, UpdateInventorySlabFormData } from '@jg-app/validators'
 
 const api = client as any
 
@@ -9,6 +10,23 @@ export function useInventory() {
     queryKey: ['inventory'],
     queryFn: () =>
       api.api.inventory.$get().then((r: Response) => r.json()) as Promise<{ data: any[] }>,
+  })
+}
+
+export function useStockValuation() {
+  return useQuery({
+    queryKey: ['inventory', 'valuation'],
+    queryFn: async (): Promise<StockValuationData> => {
+      const response = (await api.api.inventory.valuation.$get()) as Response
+      const json = (await response.json()) as {
+        data?: StockValuationData
+        error?: { message?: string }
+      }
+      if (!response.ok || !json.data) {
+        throw new Error(json.error?.message ?? 'Failed to load stock valuation')
+      }
+      return json.data
+    },
   })
 }
 
@@ -69,6 +87,33 @@ export function useUpdateInventoryBatch() {
       const response = await api.api.inventory.batches[':id'].$put({ param: { id: String(id) }, json: data })
       if (!response.ok) {
         let message = 'Failed to update batch'
+        try {
+          const errorData = await response.json()
+          message = errorData.error?.message || message
+        } catch {
+          const text = await response.text().catch(() => '')
+          if (text) message = text
+        }
+        throw new Error(message)
+      }
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory'] })
+    },
+  })
+}
+
+export function useAdjustInventoryBatch() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: AdjustInventoryBatchFormData }) => {
+      const response = await api.api.inventory.batches[':id'].adjust.$post({
+        param: { id: String(id) },
+        json: data as any,
+      })
+      if (!response.ok) {
+        let message = 'Failed to adjust inventory'
         try {
           const errorData = await response.json()
           message = errorData.error?.message || message

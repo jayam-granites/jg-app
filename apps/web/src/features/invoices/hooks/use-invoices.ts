@@ -58,6 +58,28 @@ export function useUpdateInvoice() {
   })
 }
 
+/**
+ * Full invoice edit. The API restricts this endpoint to admins and super admins.
+ */
+export function useEditInvoice() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Record<string, unknown> }) => {
+      const res = await (client.api.invoices[':id'].edit.$put({
+        param: { id: String(id) },
+        json: data as never,
+      }) as Promise<Response>)
+      const json = await res.json()
+      if (!res.ok) throw new Error((json as any)?.error?.message || (json as any)?.message || 'Failed to update invoice')
+      return json
+    },
+    onSuccess: (_json, { id }) => {
+      void qc.invalidateQueries({ queryKey: ['invoices'] })
+      void qc.invalidateQueries({ queryKey: ['invoices', id] })
+    },
+  })
+}
+
 export function useRecordInvoicePayment() {
   const qc = useQueryClient()
   return useMutation({
@@ -125,6 +147,21 @@ export function useDeleteInvoice() {
   return useMutation({
     mutationFn: (id: number) =>
       (client.api.invoices[':id'].$delete({ param: { id: String(id) } }) as Promise<Response>).then((r) => r.json()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['invoices'] }),
+  })
+}
+
+export function useCancelInvoice() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await (client.api.invoices[':id'].cancel.$post({
+        param: { id: String(id) },
+      }) as Promise<Response>)
+      const json = await res.json()
+      if (!res.ok) throw new Error((json as any)?.error?.message || (json as any)?.message || 'Failed to cancel invoice')
+      return json
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['invoices'] }),
   })
 }

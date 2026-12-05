@@ -46,6 +46,7 @@ export type InvoiceCreateData = {
   gstPercent?: number
   loadingRate?: number
   loadingAmount?: number
+  loadingAdjustment?: number | null
   receivedAmount?: number
   balanceAmount?: number
   paymentMethod?: string
@@ -144,6 +145,7 @@ export const invoicesRepository = {
         gstPercent: data.gstPercent ?? null,
         loadingRate: data.loadingRate ?? null,
         loadingAmount: data.loadingAmount ?? null,
+        loadingAdjustment: data.loadingAdjustment ?? null,
         receivedAmount: data.receivedAmount ?? 0,
         balanceAmount: data.balanceAmount ?? null,
         paymentMethod: data.paymentMethod ?? null,

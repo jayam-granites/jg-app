@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSearch } from '@tanstack/react-router'
-import { CalendarDays, Plus } from 'lucide-react'
+import { Ban, CalendarDays, CheckCircle2, History, Plus } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { safeParse } from 'valibot'
 import {
@@ -30,7 +30,20 @@ import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
 import { useCrmContacts } from '@/features/crm/hooks/use-crm'
+import { TaskDetailDrawer } from '../components/task-detail-drawer'
 import { useArchiveTask, useCreateTask, useTasks, useUpdateTask, type TaskRecord } from '../hooks/use-tasks'
+import { linkBadgeClass, priorityBadgeClass, statusBadgeClass } from '../lib/task-badges'
+import {
+  ENTITY_BY_FIELD,
+  FIELD_BY_ENTITY,
+  LABEL_BY_FIELD,
+  LINK_FIELDS,
+  linkedField,
+  linkedName,
+  normalizeEntityType,
+  parseLinkedValue,
+  type LinkValues,
+} from '../lib/task-links'
 import { formatDate } from '@/lib/date'
 import dayjs from '@/lib/dayjs'
 
@@ -65,48 +78,6 @@ function taskTone(task: TaskRecord): EventTone {
   return TONE_BY_PRIORITY[task.priority]
 }
 
-const LINK_FIELDS = ['enquiryId', 'resourceId', 'customerId', 'supplierId', 'brokerId', 'transportId'] as const
-type LinkField = (typeof LINK_FIELDS)[number]
-type LinkValues = Partial<Record<LinkField, number | null>>
-
-const ENTITY_BY_FIELD: Record<LinkField, string> = {
-  enquiryId: 'enquiry',
-  resourceId: 'resource',
-  customerId: 'customer',
-  supplierId: 'supplier',
-  brokerId: 'broker',
-  transportId: 'transport',
-}
-
-const LABEL_BY_FIELD: Record<LinkField, string> = {
-  enquiryId: 'Enquiry',
-  resourceId: 'Trade contact',
-  customerId: 'Customer',
-  supplierId: 'Supplier',
-  brokerId: 'Broker',
-  transportId: 'Transport',
-}
-
-const FIELD_BY_ENTITY: Record<string, LinkField> = {
-  enquiry: 'enquiryId',
-  enquiries: 'enquiryId',
-  customerenquiry: 'enquiryId',
-  resource: 'resourceId',
-  resources: 'resourceId',
-  resourcecontact: 'resourceId',
-  trade: 'resourceId',
-  tradecontact: 'resourceId',
-  customer: 'customerId',
-  customers: 'customerId',
-  supplier: 'supplierId',
-  suppliers: 'supplierId',
-  broker: 'brokerId',
-  brokers: 'brokerId',
-  transport: 'transportId',
-  transports: 'transportId',
-  transportcontact: 'transportId',
-}
-
 type ContactOption = {
   id: number
   entityType: string
@@ -120,35 +91,6 @@ function localInputValue(value: string): string {
   const date = new Date(value)
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
   return date.toISOString().slice(0, 16)
-}
-
-function normalizeEntityType(value: string): string {
-  return value.trim().toLowerCase().replace(/[\s_-]/g, '')
-}
-
-function parseLinkedValue(value: string): { field: LinkField; id: number } | null {
-  if (!value) return null
-  const [rawType, rawId] = value.split(':')
-  const field = FIELD_BY_ENTITY[normalizeEntityType(rawType ?? '')]
-  const id = Number(rawId)
-  if (!field || !Number.isInteger(id) || id <= 0) return null
-  return { field, id }
-}
-
-function linkedField(task: TaskRecord): LinkField | null {
-  return LINK_FIELDS.find((field) => task[field] != null) ?? null
-}
-
-function linkedName(task: TaskRecord): string {
-  return (
-    task.enquiry?.customerName ||
-    task.resource?.name ||
-    task.customer?.name ||
-    task.supplier?.name ||
-    task.broker?.name ||
-    task.transport?.name ||
-    '-'
-  )
 }
 
 export function TasksPage() {
@@ -174,6 +116,8 @@ export function TasksPage() {
 
   const [open, setOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
+  const [detailId, setDetailId] = useState<number | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
   const [editing, setEditing] = useState<TaskRecord | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -234,16 +178,39 @@ export function TasksPage() {
     setOpen(true)
   }
 
+  const openDetails = (task: TaskRecord) => {
+    setDetailId(task.id)
+    setDetailOpen(true)
+  }
+
   const rowActions: DataTableRowAction<TaskRecord>[] = useMemo(
     () => [
+      { label: 'View details', icon: History, onClick: openDetails },
       { label: 'Edit', onClick: edit },
+      {
+        label: (task) => (task.status === 'COMPLETED' ? 'Reopen follow-up' : 'Close follow-up'),
+        icon: CheckCircle2,
+        disabled: (task) => task.status === 'CANCELLED',
+        onClick: (task) =>
+          updateTask.mutate({
+            id: task.id,
+            data: { status: task.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED' },
+          }),
+      },
+      {
+        label: 'Cancel follow-up',
+        icon: Ban,
+        variant: 'destructive',
+        disabled: (task) => task.status === 'CANCELLED' || task.status === 'COMPLETED',
+        onClick: (task) => updateTask.mutate({ id: task.id, data: { status: 'CANCELLED' } }),
+      },
       {
         label: 'Archive',
         variant: 'destructive',
         onClick: (task) => archiveTask.mutate(task.id),
       },
     ],
-    [archiveTask],
+    [archiveTask, updateTask],
   )
 
   const columns: ColumnDef<TaskRecord>[] = [
@@ -258,7 +225,11 @@ export function TasksPage() {
       header: 'Type',
       cell: ({ row }) => {
         const field = linkedField(row.original)
-        return field ? <Badge variant="outline">{LABEL_BY_FIELD[field]}</Badge> : '-'
+        return field ? (
+          <Badge className={linkBadgeClass(LABEL_BY_FIELD[field])}>{LABEL_BY_FIELD[field]}</Badge>
+        ) : (
+          '-'
+        )
       },
     },
     {
@@ -271,13 +242,18 @@ export function TasksPage() {
       header: 'Priority',
       cell: ({ getValue }) => {
         const value = getValue<TaskRecord['priority']>()
-        return <Badge variant={value === 'URGENT' ? 'destructive' : value === 'HIGH' ? 'default' : 'secondary'}>{value}</Badge>
+        return <Badge className={priorityBadgeClass(value)}>{value}</Badge>
       },
     },
     {
       accessorKey: 'status',
       header: 'Status',
-      cell: ({ getValue }) => <Badge variant="outline">{getValue<string>().replaceAll('_', ' ')}</Badge>,
+      cell: ({ getValue }) => {
+        const value = getValue<string>()
+        return (
+          <Badge className={statusBadgeClass(value)}>{value.replaceAll('_', ' ')}</Badge>
+        )
+      },
     },
   ]
 
@@ -379,6 +355,7 @@ export function TasksPage() {
   }
 
   const saving = createTask.isPending || updateTask.isPending
+  const detailTask = detailId == null ? null : allTasks.find((task) => task.id === detailId) ?? null
 
   return (
     <PageLayout
@@ -430,6 +407,7 @@ export function TasksPage() {
         data={tasks}
         searchKey={{ id: 'title', placeholder: 'Search tasks...' }}
         rowActions={rowActions}
+        onRowClick={openDetails}
         isLoading={isLoading}
         emptyState={{
           title: 'No tasks found',
@@ -439,6 +417,15 @@ export function TasksPage() {
       {archiveTask.error && (
         <p role="alert" className="text-sm text-destructive">{archiveTask.error.message}</p>
       )}
+
+      <TaskDetailDrawer
+        task={detailTask}
+        open={detailOpen}
+        onOpenChange={(nextOpen) => {
+          setDetailOpen(nextOpen)
+          if (!nextOpen) setDetailId(null)
+        }}
+      />
 
       <Sheet open={open} onOpenChange={reset}>
         <SheetContent className="flex h-full flex-col gap-6 sm:max-w-md">

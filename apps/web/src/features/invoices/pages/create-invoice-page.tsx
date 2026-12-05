@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Check, ChevronsUpDown, Loader2, Plus, Save, Trash2, Truck, UserPlus } from 'lucide-react'
+import { ArrowLeft, Check, ChevronsUpDown, Eye, Loader2, Plus, Save, Trash2, Truck, UserPlus } from 'lucide-react'
 import { api } from '@/lib/api'
 import { PageLayout } from '@/shared/components/page-layout'
+import { PageLoading } from '@/shared/components/page-loading'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -20,7 +21,9 @@ import { useMeasurement } from '@/features/measurements/hooks/use-measurements'
 import { useProducts } from '@/features/products/hooks/use-products'
 import { formatProductVariantLabel } from '@/features/products/product-display'
 import { useTransportProviders, useCreateTransport } from '@/features/transport/hooks/use-transport'
-import { useCreateInvoice, useInvoiceNumbering } from '../hooks/use-invoices'
+import { useAuth } from '@/providers/auth'
+import { useCreateInvoice, useEditInvoice, useInvoice, useInvoiceNumbering } from '../hooks/use-invoices'
+import { InvoicePdfPreviewDialog } from '../components/invoice-pdf-preview-dialog'
 import { nextInvoiceNumber, roundInvoiceSqft, type InvoiceNumberScope } from '@jg-app/shared'
 
 type InvoiceLine = {
@@ -71,11 +74,18 @@ function variantUnits(product: any) {
   }
 }
 
-export function CreateInvoicePage() {
+export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as { customerId?: number; measurementId?: number }
 
+  const { user, isLoading: authLoading } = useAuth()
+  const canEditSavedInvoice = user?.role === 'admin' || user?.role === 'superadmin'
+  const isEditing = invoiceId !== undefined && invoiceId !== null
+
   const createInvoice = useCreateInvoice()
+  const editInvoice = useEditInvoice()
+  const { data: editingRes, isLoading: editingLoading } = useInvoice(invoiceId ?? null)
+  const editingInvoice = isEditing ? (editingRes as any)?.data : null
   const createCustomer = useCreateCustomer()
   const updateCustomer = useUpdateCustomer()
   const createTransport = useCreateTransport()
@@ -103,6 +113,8 @@ export function CreateInvoicePage() {
 
   const [lines, setLines] = useState<InvoiceLine[]>([])
   const [loadingRate, setLoadingRate] = useState('6')
+  const [loadingAmountInput, setLoadingAmountInput] = useState('')
+  const [loadingAmountTouched, setLoadingAmountTouched] = useState(false)
   const [invoiceType, setInvoiceType] = useState<InvoiceNumberScope>('normal')
   const [gstNumber, setGstNumber] = useState('')
   const [isHalfGst, setIsHalfGst] = useState(false)
@@ -113,6 +125,7 @@ export function CreateInvoicePage() {
   const [paymentMethod, setPaymentMethod] = useState('Cash')
   const [accountId, setAccountId] = useState('')
   const [remarks, setRemarks] = useState('')
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const isGst = invoiceType === 'gst'
   const numberingRes = useInvoiceNumbering()
@@ -227,12 +240,76 @@ export function CreateInvoicePage() {
     )
   }, [measurement, productsRes, products])
 
+  const seededInvoiceRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (!isEditing || !editingInvoice || !invoiceId) return
+    if (seededInvoiceRef.current === invoiceId) return
+    // Wait for the product catalogue so invoice lines can be mapped back to products.
+    if (!productsRes) return
+    seededInvoiceRef.current = invoiceId
+
+    const inv = editingInvoice
+    const seededCustomerId = Number(inv.customerId ?? inv.customer?.id) || null
+    setCustomerId(seededCustomerId)
+    gstSeedCustomer.current = seededCustomerId
+    setInvoiceType(inv.invoiceType === 'gst' ? 'gst' : 'normal')
+    setGstNumber(inv.gstNumber ?? '')
+    setIsHalfGst(Boolean(inv.isHalfGst))
+    setLoadingRate(inv.loadingRate != null ? String(inv.loadingRate) : '0')
+    setLoadingAmountInput(inv.loadingAdjustment != null ? String(inv.loadingAdjustment) : '')
+    setLoadingAmountTouched(inv.loadingAdjustment != null)
+    setReceivedAmount(inv.receivedAmount != null ? String(inv.receivedAmount) : '')
+    setPaymentMethod(inv.paymentMethod ?? 'Cash')
+    setAccountId(inv.accountId != null ? String(inv.accountId) : '')
+    setRemarks(inv.remarks ?? '')
+
+    const transport = inv.invoiceTransports?.[0]
+    if (transport) {
+      setTransportEnabled(true)
+      setTransportProviderId(String(transport.transportProviderId))
+      setTransportAmount(transport.amount != null ? String(transport.amount) : '')
+    } else {
+      setTransportEnabled(false)
+      setTransportProviderId('')
+      setTransportAmount('')
+    }
+
+    setLines(
+      (inv.items ?? []).map((item: any) => {
+        const variantId = item.productVariantId ?? item.productVariant?.id
+        const product = variantId
+          ? products.find((candidate: any) =>
+              candidate.variants?.some((variant: any) => variant.id === variantId),
+            )
+          : undefined
+        return {
+          key: makeKey(),
+          productId: product?.id,
+          productVariantId: variantId ?? undefined,
+          name: item.description ?? product?.name ?? '',
+          unitId: item.unitId ?? undefined,
+          unitCode: item.unit?.code ?? '',
+          secondaryUnitId: item.secondaryUnitId ?? undefined,
+          secondaryUnitCode: item.secondaryUnit?.code ?? '',
+          slabCount: Number(item.slabCount ?? 0),
+          sqft: Number(item.qty ?? 0),
+          rate: Number(item.rate ?? 0),
+          isLoadingApplicable: item.isLoadingApplicable !== false,
+        }
+      }),
+    )
+  }, [isEditing, editingInvoice, invoiceId, productsRes, products])
+
   const totals = useMemo(() => {
     const subtotal = round2(lines.reduce((sum, line) => sum + line.sqft * line.rate, 0))
     const loadingSqft = lines
       .filter((line) => line.isLoadingApplicable)
       .reduce((sum, line) => sum + line.sqft, 0)
-    const loadingAmount = round2((Number(loadingRate) || 0) * loadingSqft)
+    const loadingAutoAmount = round2((Number(loadingRate) || 0) * loadingSqft)
+    const loadingAmount = loadingAmountTouched
+      ? round2(Number(loadingAmountInput) || 0)
+      : loadingAutoAmount
     const transportCharge = transportEnabled ? Number(transportAmount) || 0 : 0
     const totalBeforeTax = round2(subtotal + loadingAmount + transportCharge)
     const gstPercent = 18
@@ -252,6 +329,7 @@ export function CreateInvoicePage() {
     return {
       subtotal,
       loadingSqft: round2(loadingSqft),
+      loadingAutoAmount,
       loadingAmount,
       transportCharge,
       totalBeforeTax,
@@ -268,7 +346,97 @@ export function CreateInvoicePage() {
       totalSlabs,
       totalSqft,
     }
-  }, [lines, loadingRate, transportEnabled, transportAmount, isGst, isHalfGst, receivedAmount])
+  }, [lines, loadingRate, loadingAmountTouched, loadingAmountInput, transportEnabled, transportAmount, isGst, isHalfGst, receivedAmount])
+
+  const previewInvoice = useMemo(() => {
+    const selectedTransport = transportEnabled
+      ? transportProviders.find((provider: any) => provider.id === Number(transportProviderId))
+      : undefined
+
+    return {
+      invoiceNumber: editingInvoice?.invoiceNumber ?? nextNumber,
+      invoiceDate: editingInvoice?.invoiceDate ?? new Date().toISOString(),
+      invoiceType,
+      gstNumber: isGst ? gstNumber.trim().toUpperCase() : undefined,
+      isGst,
+      isHalfGst,
+      gstPercent: 18,
+      subtotal: totals.subtotal,
+      loadingRate: Number(loadingRate) || 0,
+      loadingAmount: totals.loadingAmount,
+      loadingAdjustment: loadingAmountTouched ? totals.loadingAmount : undefined,
+      cgstAmount: totals.cgstAmount,
+      sgstAmount: totals.sgstAmount,
+      totalTaxAmount: totals.totalTaxAmount,
+      roundOffAmount: totals.roundOffAmount,
+      grandTotal: totals.grandTotal,
+      receivedAmount: totals.received,
+      balanceAmount: totals.balanceAmount,
+      paymentMethod,
+      remarks: remarks || undefined,
+      discountAmount: 0,
+      customer: selectedCustomer
+        ? {
+            ...selectedCustomer,
+            mobile: editMobile,
+            address: editAddress,
+          }
+        : {
+            name: '—',
+            mobile: editMobile,
+            address: editAddress,
+          },
+      invoiceTransports: selectedTransport
+        ? [{
+            amount: totals.transportCharge,
+            vehicleNumber: selectedTransport.vehicleNumber || '',
+            transportProvider: selectedTransport,
+          }]
+        : [],
+      items: lines.map((line) => {
+        const product = line.productId
+          ? products.find((item: any) => item.id === line.productId)
+          : undefined
+        return {
+          description: line.name,
+          qty: line.sqft,
+          slabCount: line.slabCount,
+          rate: line.rate,
+          amount: round2(line.sqft * line.rate),
+          unitId: line.unitId,
+          secondaryUnitId: line.secondaryUnitId,
+          unit: line.unitCode ? { code: line.unitCode } : null,
+          secondaryUnit: line.secondaryUnitCode ? { code: line.secondaryUnitCode } : null,
+          isLoadingApplicable: line.isLoadingApplicable,
+          productVariant: product?.variants?.find((variant: any) => variant.id === line.productVariantId)
+            ? { product: { hsnCode: product.hsnCode } }
+            : product
+              ? { product: { hsnCode: product.hsnCode } }
+              : undefined,
+        }
+      }),
+    }
+  }, [
+    nextNumber,
+    editingInvoice,
+    invoiceType,
+    gstNumber,
+    isGst,
+    isHalfGst,
+    totals,
+    loadingRate,
+    loadingAmountTouched,
+    paymentMethod,
+    remarks,
+    selectedCustomer,
+    editMobile,
+    editAddress,
+    transportEnabled,
+    transportProviderId,
+    transportProviders,
+    lines,
+    products,
+  ])
 
   function updateLine(key: string, patch: Partial<InvoiceLine>) {
     setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)))
@@ -384,42 +552,68 @@ export function CreateInvoicePage() {
       }
     }
 
+    const payload = {
+      customerId,
+      invoiceDate: editingInvoice?.invoiceDate ?? new Date().toISOString(),
+      invoiceType,
+      gstNumber: isGst ? gstNumber.trim().toUpperCase() : undefined,
+      isGst,
+      isHalfGst,
+      gstPercent: 18,
+      loadingRate: Number(loadingRate) || 0,
+      loadingAdjustment: loadingAmountTouched ? totals.loadingAmount : null,
+      receivedAmount: totals.received,
+      paymentMethod,
+      accountId: accountId ? Number(accountId) : undefined,
+      remarks: remarks || undefined,
+      items: lines.map((line) => ({
+        itemType: 'PRODUCT',
+        productVariantId: line.productVariantId,
+        unitId: line.unitId,
+        secondaryUnitId: line.secondaryUnitId,
+        description: line.name,
+        qty: line.sqft,
+        slabCount: line.slabCount,
+        isLoadingApplicable: line.isLoadingApplicable,
+        rate: line.rate,
+        amount: round2(line.sqft * line.rate),
+      })),
+    }
+
+    const transportPayload =
+      transportEnabled && transportProviderId
+        ? {
+            transportProviderId: Number(transportProviderId),
+            vehicleNumber:
+              transportProviders.find((provider: any) => provider.id === Number(transportProviderId))
+                ?.vehicleNumber || undefined,
+            amount: Number(transportAmount) || 0,
+          }
+        : undefined
+
+    if (isEditing && invoiceId) {
+      editInvoice.mutate(
+        {
+          id: invoiceId,
+          data: {
+            ...payload,
+            transport: transportPayload ?? null,
+          },
+        },
+        {
+          onSuccess: () => {
+            navigate({ to: '/invoices/$id', params: { id: String(invoiceId) } })
+          },
+          onError: (err: any) => alert(err?.message || 'Failed to update invoice'),
+        },
+      )
+      return
+    }
+
     createInvoice.mutate(
       {
-        customerId,
-        invoiceDate: new Date().toISOString(),
-        invoiceType,
-        gstNumber: isGst ? gstNumber.trim().toUpperCase() : undefined,
-        isGst,
-        isHalfGst,
-        gstPercent: 18,
-        loadingRate: Number(loadingRate) || 0,
-        receivedAmount: totals.received,
-        paymentMethod,
-        accountId: accountId ? Number(accountId) : undefined,
-        remarks: remarks || undefined,
-        transport:
-          transportEnabled && transportProviderId
-            ? {
-                transportProviderId: Number(transportProviderId),
-                vehicleNumber:
-                  transportProviders.find((provider: any) => provider.id === Number(transportProviderId))
-                    ?.vehicleNumber || undefined,
-                amount: Number(transportAmount) || 0,
-              }
-            : undefined,
-        items: lines.map((line) => ({
-          itemType: 'PRODUCT',
-          productVariantId: line.productVariantId,
-          unitId: line.unitId,
-          secondaryUnitId: line.secondaryUnitId,
-          description: line.name,
-          qty: line.sqft,
-          slabCount: line.slabCount,
-          isLoadingApplicable: line.isLoadingApplicable,
-          rate: line.rate,
-          amount: round2(line.sqft * line.rate),
-        })),
+        ...payload,
+        transport: transportPayload,
       } as any,
       {
         onSuccess: (res: any) => {
@@ -437,16 +631,51 @@ export function CreateInvoicePage() {
         ? 'Partially Paid'
         : 'Yet to Pay'
 
+  if (isEditing && authLoading) return <PageLoading />
+
+  if (isEditing && !canEditSavedInvoice) {
+    return (
+      <PageLayout title="Not allowed" description="Admin access required">
+        <div className="text-sm text-muted-foreground">
+          Only admins and super admins can edit a saved invoice.
+        </div>
+      </PageLayout>
+    )
+  }
+
+  if (isEditing && editingLoading) return <PageLoading />
+
+  if (isEditing && !editingInvoice) {
+    return (
+      <PageLayout title="Not Found" description="Invoice not found">
+        <div className="text-sm text-muted-foreground">This invoice does not exist.</div>
+      </PageLayout>
+    )
+  }
+
   return (
     <PageLayout
-      title="Create Invoice"
+      title={isEditing ? `Edit Invoice ${editingInvoice?.invoiceNumber ?? ''}`.trim() : 'Create Invoice'}
       description={
         measurement
           ? `Converted from measurement ${measurement.measurementNumber}`
-          : 'Create a sales invoice'
+          : isEditing
+            ? `Update invoice ${editingInvoice?.invoiceNumber ?? ''}`.trim()
+            : 'Create a sales invoice'
       }
       action={
-        <Button variant="outline" size="sm" onClick={() => navigate({ to: '/invoices' })} className="rounded-lg">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            navigate(
+              isEditing && invoiceId
+                ? { to: '/invoices/$id', params: { id: String(invoiceId) } }
+                : { to: '/invoices' },
+            )
+          }
+          className="rounded-lg"
+        >
           <ArrowLeft className="mr-1.5 size-4" /> Back
         </Button>
       }
@@ -468,16 +697,18 @@ export function CreateInvoicePage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="invoice-number-preview" className="text-sm font-semibold">
-                Invoice number (preview)
+                {isEditing ? 'Invoice number' : 'Invoice number (preview)'}
               </Label>
               <Input
                 id="invoice-number-preview"
                 readOnly
-                value={nextNumber}
+                value={editingInvoice?.invoiceNumber ?? nextNumber}
                 className="font-mono font-semibold"
               />
               <p className="text-xs text-muted-foreground">
-                Assigned when the invoice is saved. {isGst ? 'GST' : 'Normal'} sequence only.
+                {isEditing
+                  ? 'The invoice number stays the same when editing.'
+                  : `Assigned when the invoice is saved. ${isGst ? 'GST' : 'Normal'} sequence only.`}
               </p>
             </div>
             <div className="space-y-1.5">
@@ -677,7 +908,49 @@ export function CreateInvoicePage() {
                 className="max-w-40"
               />
               <p className="text-xs text-muted-foreground">
-                {totals.loadingSqft.toFixed(2)} units selected · ₹{totals.loadingAmount.toFixed(2)} loading charge
+                {totals.loadingSqft.toFixed(2)} units selected · auto ₹{totals.loadingAutoAmount.toFixed(2)}
+              </p>
+            </div>
+
+            <div className="space-y-2 border-t pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="loading-amount" className="text-sm font-semibold">
+                  Manual Loading / Unloading Adjustment (₹)
+                </Label>
+                {loadingAmountTouched && (
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    onClick={() => {
+                      setLoadingAmountInput('')
+                      setLoadingAmountTouched(false)
+                    }}
+                  >
+                    Use auto
+                  </button>
+                )}
+              </div>
+              <Input
+                id="loading-amount"
+                type="number"
+                min="0"
+                step="0.01"
+                value={
+                  loadingAmountTouched
+                    ? loadingAmountInput
+                    : String(totals.loadingAutoAmount)
+                }
+                onChange={(e) => {
+                  setLoadingAmountInput(e.target.value)
+                  setLoadingAmountTouched(true)
+                }}
+                placeholder="0"
+                className="max-w-40"
+              />
+              <p className="text-xs text-muted-foreground">
+                Pre-filled with the auto-calculated amount. Edit it to set the overall
+                loading/unloading charge — useful for combined products that can't be charged per
+                unit.
               </p>
             </div>
 
@@ -890,18 +1163,47 @@ export function CreateInvoicePage() {
         </div>
 
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => navigate({ to: '/invoices' })}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              navigate(
+                isEditing && invoiceId
+                  ? { to: '/invoices/$id', params: { id: String(invoiceId) } }
+                  : { to: '/invoices' },
+              )
+            }
+          >
             Cancel
           </Button>
-          <Button type="submit" disabled={createInvoice.isPending} className="font-semibold">
-            {createInvoice.isPending ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setPreviewOpen(true)}
+            disabled={!customerId || lines.length === 0}
+            className="gap-1.5"
+          >
+            <Eye className="size-4" /> Preview PDF
+          </Button>
+          <Button
+            type="submit"
+            disabled={createInvoice.isPending || editInvoice.isPending}
+            className="font-semibold"
+          >
+            {createInvoice.isPending || editInvoice.isPending ? (
               <><Loader2 className="mr-2 size-4 animate-spin" /> Saving...</>
             ) : (
-              <><Save className="mr-2 size-4" /> Create Invoice</>
+              <><Save className="mr-2 size-4" /> {isEditing ? 'Save Changes' : 'Create Invoice'}</>
             )}
           </Button>
         </div>
       </form>
+
+      <InvoicePdfPreviewDialog
+        invoice={previewInvoice}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+      />
 
       <Dialog open={addItemOpen} onOpenChange={setAddItemOpen}>
         <DialogContent className="sm:max-w-2xl">

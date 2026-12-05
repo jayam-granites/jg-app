@@ -13,6 +13,7 @@ type CreateProductDto = {
     skuCode: string
     unitId: number
     secondaryUnitId?: number | null
+    secondaryUnitConversion?: number | null
     attributes?: { attributeId: number; attributeValueId: number }[]
   }[]
 }

@@ -1,4 +1,4 @@
-import { array, boolean, minLength, number, object, optional, picklist, pipe, string } from 'valibot'
+import { array, boolean, minLength, nullable, number, object, optional, picklist, pipe, string } from 'valibot'
 
 export const InvoiceItemSchema = object({
   itemType: optional(string()),
@@ -50,6 +50,7 @@ export const CreateInvoiceSchema = object({
   gstPercent: optional(number()),
   loadingRate: optional(number()),
   loadingAmount: optional(number()),
+  loadingAdjustment: optional(nullable(number())),
   receivedAmount: optional(number()),
   balanceAmount: optional(number()),
   paymentMethod: optional(string()),
@@ -89,6 +90,7 @@ export type CreateInvoiceFormData = {
   gstPercent?: number
   loadingRate?: number
   loadingAmount?: number
+  loadingAdjustment?: number | null
   receivedAmount?: number
   balanceAmount?: number
   paymentMethod?: string
@@ -117,6 +119,8 @@ export type CreateInvoiceFormData = {
 }
 
 export const UpdateInvoiceSchema = object({
+  customerId: optional(number()),
+  invoiceDate: optional(string()),
   status: optional(string()),
   dueDate: optional(string()),
   invoiceType: optional(picklist(['normal', 'gst'])),
@@ -127,6 +131,7 @@ export const UpdateInvoiceSchema = object({
   gstPercent: optional(number()),
   loadingRate: optional(number()),
   loadingAmount: optional(number()),
+  loadingAdjustment: optional(nullable(number())),
   receivedAmount: optional(number()),
   balanceAmount: optional(number()),
   paymentMethod: optional(string()),
@@ -141,6 +146,15 @@ export const UpdateInvoiceSchema = object({
   roundOffAmount: optional(number()),
   grandTotal: optional(number()),
   remarks: optional(string()),
+  transport: optional(nullable(object({
+    transportProviderId: number(),
+    transportDate: optional(string()),
+    vehicleNumber: optional(string()),
+    fromLocation: optional(string()),
+    toLocation: optional(string()),
+    amount: number(),
+    remarks: optional(string()),
+  }))),
   items: optional(array(InvoiceItemSchema)),
 })
 

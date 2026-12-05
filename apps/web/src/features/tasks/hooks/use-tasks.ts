@@ -14,9 +14,13 @@ export type TaskRecord = {
   id: number
   title: string
   description: string | null
+  notes: string | null
   dueDate: string
   priority: NonNullable<CreateTaskFormData['priority']>
   status: NonNullable<CreateTaskFormData['status']>
+  isActive: boolean
+  createdAt?: string
+  updatedAt?: string
   enquiryId: number | null
   resourceId: number | null
   customerId: number | null
@@ -82,6 +86,24 @@ export function useArchiveTask() {
         param: { id: String(id) },
       })
       if (!response.ok) throw new Error('Failed to archive task')
+      return response.json()
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+  })
+}
+
+export function useAddTaskNote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, notes }: { id: number; notes: string }) => {
+      const response = await api.api.tasks[':id'].notes.$post({
+        param: { id: String(id) },
+        json: { notes },
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error?.message ?? 'Failed to add note')
+      }
       return response.json()
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),

@@ -299,6 +299,8 @@ model ProductVariant {
 
   secondaryUnitId Int? @map("secondary_unit_id")
 
+  secondaryUnitConversion Decimal? @map("secondary_unit_conversion") @db.Decimal(12, 3)
+
   skuCode String @unique @map("sku_code")
 
   mrp Decimal @db.Decimal(12, 2)
@@ -880,6 +882,8 @@ model InventoryBatch {
 
   slabs InventorySlab[]
 
+  adjustments InventoryAdjustment[]
+
   invoiceItems InvoiceItem[]
 
   @@map("inventory_batches")
@@ -925,6 +929,39 @@ model InventorySlab {
   invoiceItems InvoiceItem[]
 
   @@map("inventory_slabs")
+}
+
+enum InventoryAdjustmentType {
+  ADD
+  REMOVE
+  SET
+  DAMAGE
+  RESTORE
+}
+
+model InventoryAdjustment {
+  id Int @id @default(autoincrement())
+
+  inventoryBatchId Int @map("inventory_batch_id")
+
+  type InventoryAdjustmentType
+
+  quantity Decimal @db.Decimal(12, 3)
+
+  previousQty Decimal @map("previous_qty") @db.Decimal(12, 3)
+
+  newQty Decimal @map("new_qty") @db.Decimal(12, 3)
+
+  unitLabel String? @map("unit_label")
+
+  reason String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  inventoryBatch InventoryBatch @relation(fields: [inventoryBatchId], references: [id])
+
+  @@index([inventoryBatchId])
+  @@map("inventory_adjustments")
 }
 
 enum InvoiceStatus {
@@ -1002,7 +1039,11 @@ model Invoice {
 
   loadingRate Decimal? @map("loading_rate") @db.Decimal(12, 2)
 
+  /// Final loading/unloading amount billed (auto-calculated or manually overridden).
   loadingAmount Decimal? @map("loading_amount") @db.Decimal(12, 2)
+
+  /// Manual override for the overall loading/unloading amount. Null means use auto calculation.
+  loadingAdjustment Decimal? @map("loading_adjustment") @db.Decimal(12, 2)
 
   receivedAmount Decimal? @default(0) @map("received_amount") @db.Decimal(12, 2)
 
@@ -1485,6 +1526,7 @@ model Task {
   id          Int                @id @default(autoincrement())
   title       String
   description String?
+  notes       String             @default("")
   dueDate     DateTime           @map("due_date")
   priority    Priority           @default(MEDIUM)
   status      TaskStatus         @default(PENDING)

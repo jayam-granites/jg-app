@@ -20,6 +20,7 @@ export type ProductVariant = {
   unit?: UnitBrief
   secondaryUnitId: number | null
   secondaryUnit?: UnitBrief | null
+  secondaryUnitConversion?: number | string | null
   skuCode: string
   isActive: boolean
   attributes: ProductVariantAttribute[]
@@ -69,6 +70,7 @@ export type UpdateProductDto = {
     skuCode: string
     unitId: number
     secondaryUnitId?: number | null
+    secondaryUnitConversion?: number | null
     attributes?: {
       id?: number
       attributeId: number
@@ -88,6 +90,7 @@ export type CreateProductDto = {
     skuCode: string
     unitId: number
     secondaryUnitId?: number | null
+    secondaryUnitConversion?: number | null
     attributes?: {
       attributeId: number
       attributeValueId: number

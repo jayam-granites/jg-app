@@ -1,12 +1,15 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { ArrowLeft, ChevronDown, Copy, Loader2, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Copy, Loader2, Plus, Trash2, Check, ChevronsUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useCreatePurchaseReceipt } from '../hooks/use-purchase-receipts'
 import { usePurchaseOrders } from '@/features/purchase-orders/hooks/use-purchase-orders'
@@ -57,6 +60,89 @@ type LineItem = {
   itemSubtotal: number
   gstInvoiceSqft: number
   gstInvoiceRate: number
+}
+
+function PurchaseOrderCombobox({
+  orders,
+  value,
+  onValueChange,
+  disabled,
+}: {
+  orders: readonly any[]
+  value: string
+  onValueChange: (v: string) => void
+  disabled?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+
+  const options = useMemo(
+    () =>
+      orders.map((o: any) => ({
+        id: String(o.id),
+        label: `${o.poNumber} - ${o.supplier?.name ?? ''}`,
+      })),
+    [orders],
+  )
+
+  const filteredOptions = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return options
+    return options.filter((o) => o.label.toLowerCase().includes(q))
+  }, [options, search])
+
+  const selected = options.find((o) => o.id === value)
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (!nextOpen) setSearch('')
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          disabled={disabled}
+          className={cn('w-full justify-between font-normal', !selected && 'text-muted-foreground')}
+        >
+          <span className="truncate">{selected ? selected.label : 'Select PO'}</span>
+          <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+        <Command shouldFilter={false}>
+          <CommandInput placeholder="Search PO or supplier..." value={search} onValueChange={setSearch} />
+          <CommandList>
+            {filteredOptions.length === 0 ? (
+              <div className="py-6 text-center text-sm text-muted-foreground">No matching purchase order.</div>
+            ) : (
+              <CommandGroup>
+                {filteredOptions.map((o) => (
+                  <CommandItem
+                    key={o.id}
+                    value={o.id}
+                    onSelect={() => {
+                      onValueChange(o.id)
+                      setOpen(false)
+                      setSearch('')
+                    }}
+                  >
+                    <Check className={cn('mr-2 size-4 shrink-0', value === o.id ? 'opacity-100' : 'opacity-0')} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 function calcSqft(length: number, width: number, widthAllowance = 0, heightAllowance = 0): number {
@@ -491,18 +577,12 @@ export function CreatePurchaseReceiptPage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Purchase Order <span className="text-destructive">*</span></Label>
-              <Select value={purchaseOrderId} onValueChange={handlePurchaseOrderChange} disabled={items.length > 0}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select PO" />
-                </SelectTrigger>
-                <SelectContent>
-                  {orders.map((o: any) => (
-                    <SelectItem key={o.id} value={String(o.id)}>
-                      {o.poNumber} - {o.supplier?.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <PurchaseOrderCombobox
+                orders={orders as any}
+                value={purchaseOrderId}
+                onValueChange={handlePurchaseOrderChange}
+                disabled={items.length > 0}
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-xs font-semibold">Received Date</Label>

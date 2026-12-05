@@ -65,6 +65,10 @@ export const UpdateTaskSchema = object({
   isActive: optional(boolean()),
 })
 
+export const AddTaskNoteSchema = object({
+  notes: pipe(string(), minLength(1, 'Enter a note')),
+})
+
 export type CreateTaskFormData = {
   title: string
   description?: string

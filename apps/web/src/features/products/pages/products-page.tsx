@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/providers/auth'
 import { ProductImportDialog } from '../components/product-import-dialog'
-import { useProducts, useDeleteProduct } from '../hooks/use-products'
+import { useProducts, useDeleteProduct, useProductStockSummary } from '../hooks/use-products'
 import { formatVariantDisplayName, toDisplayAttributes } from '../product-display'
 
 /** One row per variant; products without variants still get one plain row. */
@@ -23,6 +23,16 @@ type ProductListRow = {
   isActive: boolean
   skuCode: string
   attributes: string
+  unitCode: string
+  unitName: string
+  secondaryUnitCode: string
+  secondaryUnitName: string
+  availableQty: number
+  slabCount: number
+}
+
+function formatQty(value: number): string {
+  return value.toLocaleString('en-IN', { maximumFractionDigits: 2 })
 }
 
 function formatAttributes(attrs: any[]): string {
@@ -42,7 +52,19 @@ export function ProductsPage() {
   const canWrite = hasPermission('catalog:write') && hasPermission('cost_control:write')
   const [importOpen, setImportOpen] = useState(false)
   const { data: productsRes, isLoading } = useProducts()
+  const { data: stockSummaryRes } = useProductStockSummary()
   const deleteProduct = useDeleteProduct()
+
+  const stockByVariant = useMemo(() => {
+    const map = new Map<number, { availableQty: number; slabCount: number }>()
+    for (const row of stockSummaryRes?.data ?? []) {
+      map.set(Number(row.productVariantId), {
+        availableQty: Number(row.availableQty) || 0,
+        slabCount: Number(row.slabCount) || 0,
+      })
+    }
+    return map
+  }, [stockSummaryRes])
 
   const productCount = useMemo(
     () => (productsRes as any)?.data?.length ?? 0,
@@ -70,12 +92,19 @@ export function ProductsPage() {
           isActive: Boolean(product.isActive),
           skuCode: '',
           attributes: '',
+          unitCode: '',
+          unitName: '',
+          secondaryUnitCode: '',
+          secondaryUnitName: '',
+          availableQty: 0,
+          slabCount: 0,
         })
         continue
       }
 
       variants.forEach((variant, index) => {
         const attributes = toDisplayAttributes(variant.attributes ?? [])
+        const stock = variant.id ? stockByVariant.get(Number(variant.id)) : undefined
         rows.push({
           id: `product-${product.id}-variant-${variant.id ?? index}`,
           productId: product.id,
@@ -85,6 +114,12 @@ export function ProductsPage() {
           isActive: Boolean(variant.isActive),
           skuCode: variant.skuCode ?? '',
           attributes: formatAttributes(variant.attributes ?? []),
+          unitCode: variant.unit?.code ?? '',
+          unitName: variant.unit?.name ?? '',
+          secondaryUnitCode: variant.secondaryUnit?.code ?? '',
+          secondaryUnitName: variant.secondaryUnit?.name ?? '',
+          availableQty: stock?.availableQty ?? 0,
+          slabCount: stock?.slabCount ?? 0,
         })
       })
     }
@@ -95,7 +130,7 @@ export function ProductsPage() {
         a.baseName.localeCompare(b.baseName) ||
         a.displayName.localeCompare(b.displayName),
     )
-  }, [productsRes])
+  }, [productsRes, stockByVariant])
 
   const allCategories = useMemo(
     () => [...new Set(allProducts.map((p) => p.category).filter(Boolean))],
@@ -129,7 +164,7 @@ export function ProductsPage() {
       {
         id: 'search',
         accessorFn: (row) =>
-          `${row.displayName} ${row.baseName} ${row.category} ${row.skuCode} ${row.attributes}`,
+          `${row.displayName} ${row.baseName} ${row.category} ${row.skuCode} ${row.attributes} ${row.unitCode} ${row.unitName} ${row.secondaryUnitCode} ${row.secondaryUnitName}`,
         header: '',
         enableHiding: false,
         enableSorting: false,
@@ -150,6 +185,44 @@ export function ProductsPage() {
             {row.original.displayName}
           </button>
         ),
+      },
+      {
+        accessorKey: 'availableQty',
+        header: 'Unit Stock',
+        cell: ({ row }) => {
+          const { availableQty, unitCode, unitName } = row.original
+          if (!unitCode) return <span className="text-sm text-muted-foreground">—</span>
+          return (
+            <span
+              className={cn(
+                'text-sm font-medium',
+                availableQty > 0 ? 'text-success' : 'text-muted-foreground',
+              )}
+              title={unitName ? `Available ${unitName}` : undefined}
+            >
+              {formatQty(availableQty)} {unitCode}
+            </span>
+          )
+        },
+      },
+      {
+        accessorKey: 'slabCount',
+        header: 'Secondary Unit Stock',
+        cell: ({ row }) => {
+          const { slabCount, secondaryUnitCode, secondaryUnitName } = row.original
+          if (!secondaryUnitCode) return <span className="text-sm text-muted-foreground">—</span>
+          return (
+            <span
+              className={cn(
+                'text-sm font-medium',
+                slabCount > 0 ? 'text-success' : 'text-muted-foreground',
+              )}
+              title={secondaryUnitName ? `Available ${secondaryUnitName}` : undefined}
+            >
+              {formatQty(slabCount)} {secondaryUnitCode}
+            </span>
+          )
+        },
       },
       {
         accessorKey: 'categoryFilter',

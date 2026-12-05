@@ -66,6 +66,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { label: 'Attributes', to: '/attributes', icon: ListChecks, permission: 'catalog:read' },
       { label: 'Units', to: '/units', icon: Ruler, permission: 'catalog:read' },
       { label: 'Stock', to: '/inventory', icon: Warehouse, permission: 'cost_control:read' },
+      { label: 'Stock Valuation', to: '/inventory/valuation', icon: TrendingUp, permission: 'cost_control:read' },
     ],
   },
   {

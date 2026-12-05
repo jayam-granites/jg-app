@@ -1,4 +1,5 @@
 import { productRepository } from './products.repository'
+import { inventoryRepository } from '../inventory/inventory.repository'
 import { NotFoundError } from '#/lib/errors'
 import type { CreateProductDto, UpdateProductDto } from '@jg-app/shared'
 import type { Product } from '@jg-app/shared'
@@ -6,6 +7,10 @@ import type { Product } from '@jg-app/shared'
 export const productService = {
   async getAll(): Promise<Product[]> {
     return productRepository.findAll()
+  },
+
+  async getStockSummary() {
+    return inventoryRepository.getStockSummaryByVariant()
   },
 
   async getById(id: number): Promise<Product> {

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Package, Plus } from 'lucide-react'
+import { BarChart3, Package, Plus } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
@@ -10,34 +10,45 @@ import { Button } from '@/components/ui/button'
 import type { ProductVariantAttribute } from '@jg-app/shared'
 import { formatProductVariantLabel } from '@/features/products/product-display'
 import { useInventory } from '../hooks/use-inventory'
+import { formatPrimaryStock, formatSecondaryStock, getSlabTotalSqft, getStockMode } from '../inventory-stock'
 
 type InventoryRow = {
   id: number
   batchNo: string
   product: string
   skuCode: string
-  totalQty: number
   availableQty: number
-  damagedQty: number | null
   buyingPrice: number
   landingPrice: number
-  slabCount: number | null
+  sellingPriceFrom: number | null
+  sellingPriceTo: number | null
+  primaryStock: string
+  secondaryStock: string
 }
 
 type InventoryBatch = {
   id: number
   batchNo: string
   productVariant?: {
-    product?: { name?: string } | null
+    product?: {
+      name?: string
+      category?: { name?: string | null; parent?: { name?: string | null } | null } | null
+    } | null
     skuCode?: string
     attributes?: ProductVariantAttribute[]
+    unit?: { id?: number; code?: string | null; name?: string | null } | null
+    secondaryUnit?: { id?: number; code?: string | null; name?: string | null } | null
+    secondaryUnitConversion?: number | string | null
   } | null
   totalQty: number | string
   availableQty: number | string
   damagedQty?: number | string | null
   buyingPrice: number | string
   landingPrice: number | string
+  sellingPriceFrom?: number | string | null
+  sellingPriceTo?: number | string | null
   slabCount?: number | null
+  slabs?: Array<{ sqft?: number | string | null; isSold?: boolean; isBroken?: boolean }>
 }
 
 export function InventoryListPage() {
@@ -48,23 +59,42 @@ export function InventoryListPage() {
   const batches = inventoryRes?.data ?? []
 
   const tableData: InventoryRow[] = useMemo(() => {
-    return (batches as InventoryBatch[]).map((b) => ({
-      id: b.id,
-      batchNo: b.batchNo,
-      product: b.productVariant
-        ? formatProductVariantLabel(
-            b.productVariant.product?.name ?? '',
-            b.productVariant.attributes,
-          ) || '-'
-        : '-',
-      skuCode: b.productVariant?.skuCode ?? '-',
-      totalQty: Number(b.totalQty),
-      availableQty: Number(b.availableQty),
-      damagedQty: b.damagedQty ? Number(b.damagedQty) : null,
-      buyingPrice: Number(b.buyingPrice),
-      landingPrice: Number(b.landingPrice),
-      slabCount: b.slabCount ?? null,
-    }))
+    return (batches as InventoryBatch[]).map((b) => {
+      const variant = b.productVariant as any
+      const mode = getStockMode(variant)
+      const totalSqft = getSlabTotalSqft(b.slabs)
+      const slabCount = b.slabCount ?? b.slabs?.length ?? null
+      return {
+        id: b.id,
+        batchNo: b.batchNo,
+        product: b.productVariant
+          ? formatProductVariantLabel(
+              b.productVariant.product?.name ?? '',
+              b.productVariant.attributes,
+            ) || '-'
+          : '-',
+        skuCode: b.productVariant?.skuCode ?? '-',
+        availableQty: Number(b.availableQty),
+        buyingPrice: Number(b.buyingPrice),
+        landingPrice: Number(b.landingPrice),
+        sellingPriceFrom:
+          b.sellingPriceFrom == null ? null : Number(b.sellingPriceFrom),
+        sellingPriceTo: b.sellingPriceTo == null ? null : Number(b.sellingPriceTo),
+        primaryStock: formatPrimaryStock({
+          mode,
+          totalQty: b.totalQty,
+          totalSqft,
+          primaryUnit: variant?.unit,
+        }),
+        secondaryStock: formatSecondaryStock({
+          mode,
+          slabCount,
+          totalQty: b.totalQty,
+          secondaryUnit: variant?.secondaryUnit,
+          secondaryUnitConversion: variant?.secondaryUnitConversion,
+        }),
+      }
+    })
   }, [batches])
 
   const rowActions = useMemo(
@@ -110,31 +140,47 @@ export function InventoryListPage() {
           cell: ({ getValue }) => <span className="font-mono text-sm">{getValue() as string}</span>,
         },
         {
-          accessorKey: 'totalQty',
-          header: 'Total Qty',
-          cell: ({ getValue }) => <span className="text-sm">{getValue() as number}</span>,
-        },
-        {
-          accessorKey: 'availableQty',
-          header: 'Available',
-          cell: ({ getValue }) => {
-            const qty = getValue() as number
+          accessorKey: 'primaryStock',
+          header: 'Stock (Primary)',
+          cell: ({ row }) => {
+            const qty = row.original.availableQty
             return (
-              <span className={`text-sm font-medium ${qty <= 0 ? 'text-destructive' : 'text-success'}`}>
-                {qty}
+              <span className={`text-sm font-medium ${qty <= 0 ? 'text-destructive' : ''}`}>
+                {row.original.primaryStock}
               </span>
             )
           },
         },
         {
-          accessorKey: 'slabCount',
-          header: 'Slabs',
-          cell: ({ getValue }) => {
-            const val = getValue() as number | null
-            return <span className="text-sm">{val ?? '-'}</span>
-          },
+          accessorKey: 'secondaryStock',
+          header: 'Stock (Secondary)',
+          cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{getValue() as string}</span>,
         },
         ...(canViewCosts ? [landingPriceColumn] : []),
+        {
+          accessorKey: 'sellingPriceFrom',
+          header: 'Min Selling Price',
+          cell: ({ getValue }) => {
+            const value = getValue() as number | null
+            return (
+              <span className="text-sm">
+                {value == null ? '-' : `₹${value.toLocaleString('en-IN')}`}
+              </span>
+            )
+          },
+        },
+        {
+          accessorKey: 'sellingPriceTo',
+          header: 'Max Selling Price',
+          cell: ({ getValue }) => {
+            const value = getValue() as number | null
+            return (
+              <span className="text-sm">
+                {value == null ? '-' : `₹${value.toLocaleString('en-IN')}`}
+              </span>
+            )
+          },
+        },
         {
           accessorKey: 'availableQty',
           header: 'Status',
@@ -164,15 +210,25 @@ export function InventoryListPage() {
       title="Inventory"
       description="View and manage inventory batches"
       action={
-        <Button onClick={() => navigate({ to: '/inventory/create' })} className="rounded-lg shadow-xs">
-          <Plus className="mr-2 size-4" /> New Inventory
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => navigate({ to: '/inventory/valuation' })}
+            className="rounded-lg shadow-xs"
+          >
+            <BarChart3 className="mr-2 size-4" /> Stock Valuation
+          </Button>
+          <Button onClick={() => navigate({ to: '/inventory/create' })} className="rounded-lg shadow-xs">
+            <Plus className="mr-2 size-4" /> New Inventory
+          </Button>
+        </div>
       }
     >
       <DataTable
         columns={columns}
         data={tableData}
         searchKey={{ id: 'product', placeholder: 'Search inventory...' }}
+        defaultColumnVisibility={{ batchNo: false, skuCode: false }}
         rowActions={rowActions}
         isLoading={isLoading}
         onRowClick={(row) => navigate({ to: `/inventory/${row.id}` })}

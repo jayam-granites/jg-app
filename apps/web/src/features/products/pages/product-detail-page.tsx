@@ -136,6 +136,9 @@ export function ProductDetailPage() {
                       {variants.some((v: any) => v.secondaryUnitId) && (
                         <TableCell className="py-2 text-sm">
                           {v.secondaryUnit?.code ?? '—'}
+                          {v.secondaryUnitConversion != null && (
+                            <span className="ml-1 text-xs text-muted-foreground">×{Number(v.secondaryUnitConversion)}</span>
+                          )}
                         </TableCell>
                       )}
                       <TableCell className="py-2 text-sm text-muted-foreground">{attrLabels || '—'}</TableCell>

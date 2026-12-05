@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CalendarRange, History, Plus, Search, X } from 'lucide-react'
+import { CalendarRange, CheckCircle2, History, Plus, Search, X, XCircle } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { safeParse } from 'valibot'
 import dayjs from '@/lib/dayjs'
@@ -16,6 +16,7 @@ import { htmlToText } from '@/lib/html'
 import { formatDate } from '@/lib/date'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RichTextEditor } from '@/components/ui/rich-text-editor'
 import { DatePicker } from '@/shared/components/date-picker'
 import { DataTable } from '@/shared/components/data-table'
@@ -74,12 +75,48 @@ export function EnquiriesPage() {
   const [period, setPeriod] = useState<DatePeriod>('all')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
+  const [closeAction, setCloseAction] = useState<{
+    enquiry: EnquiryRow
+    status: 'CLOSED_WON' | 'CLOSED_LOST'
+  } | null>(null)
+  const [closeReasonInput, setCloseReasonInput] = useState('')
+  const [closeError, setCloseError] = useState('')
 
   const isClosed = status === 'CLOSED_WON' || status === 'CLOSED_LOST'
 
   const openHistory = (id: number) => {
     setHistoryId(id)
     setHistoryOpen(true)
+  }
+
+  const openCloseDialog = (enquiry: EnquiryRow, nextStatus: 'CLOSED_WON' | 'CLOSED_LOST') => {
+    setCloseAction({ enquiry, status: nextStatus })
+    setCloseReasonInput('')
+    setCloseError('')
+  }
+
+  const submitClose = () => {
+    if (!closeAction) return
+    const reason = closeReasonInput.trim()
+    if (reason.length < 3) {
+      setCloseError('Enter a close reason (at least 3 characters)')
+      return
+    }
+    if (closeAction.enquiry.followUpCount < 2) {
+      setCloseError('Closing an enquiry requires at least two follow-ups')
+      return
+    }
+    setCloseError('')
+    updateEnquiry.mutate(
+      {
+        id: closeAction.enquiry.id,
+        data: { status: closeAction.status, closeReason: reason },
+      },
+      {
+        onSuccess: () => setCloseAction(null),
+        onError: (reasonErr) => setCloseError(reasonErr.message),
+      },
+    )
   }
 
   const reset = (nextOpen: boolean) => {
@@ -175,8 +212,24 @@ export function EnquiriesPage() {
       { label: 'Edit', onClick: edit },
       {
         label: 'Log follow-up',
-        disabled: (enquiry) => !enquiry.isActive,
+        disabled: (enquiry) =>
+          !enquiry.isActive || enquiry.status === 'CLOSED_WON' || enquiry.status === 'CLOSED_LOST',
         onClick: (enquiry) => logFollowUp.mutate({ id: enquiry.id }),
+      },
+      {
+        label: 'Close as won',
+        icon: CheckCircle2,
+        disabled: (enquiry) =>
+          !enquiry.isActive || enquiry.status === 'CLOSED_WON' || enquiry.status === 'CLOSED_LOST',
+        onClick: (enquiry) => openCloseDialog(enquiry, 'CLOSED_WON'),
+      },
+      {
+        label: 'Close as lost',
+        icon: XCircle,
+        variant: 'destructive',
+        disabled: (enquiry) =>
+          !enquiry.isActive || enquiry.status === 'CLOSED_WON' || enquiry.status === 'CLOSED_LOST',
+        onClick: (enquiry) => openCloseDialog(enquiry, 'CLOSED_LOST'),
       },
       {
         label: (enquiry) => (enquiry.isActive ? 'Archive' : 'Restore'),
@@ -264,7 +317,11 @@ export function EnquiriesPage() {
     {
       accessorKey: 'followUpCount',
       header: 'Follow-ups',
-      cell: ({ getValue }) => <Badge variant="outline">{getValue<number>()}</Badge>,
+      cell: ({ getValue }) => (
+        <Badge className="border-transparent bg-primary text-primary-foreground">
+          {getValue<number>()}
+        </Badge>
+      ),
     },
     {
       accessorKey: 'closeReason',
@@ -429,7 +486,60 @@ export function EnquiriesPage() {
           setHistoryOpen(nextOpen)
           if (!nextOpen) setHistoryId(null)
         }}
+        onRequestClose={(enquiry, nextStatus) => {
+          setHistoryOpen(false)
+          setHistoryId(null)
+          openCloseDialog(enquiry, nextStatus)
+        }}
       />
+
+      <Dialog open={!!closeAction} onOpenChange={(nextOpen) => !nextOpen && setCloseAction(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {closeAction?.status === 'CLOSED_WON' ? 'Close enquiry as won' : 'Close enquiry as lost'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {closeAction?.enquiry.customerName
+                ? `Add a reason for closing ${closeAction.enquiry.customerName}.`
+                : 'Add a reason for closing this enquiry.'}
+            </p>
+            {closeAction && closeAction.enquiry.followUpCount < 2 && (
+              <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground">
+                This enquiry has {closeAction.enquiry.followUpCount} follow-up(s). At least 2 follow-ups are required before closing.
+              </p>
+            )}
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="enquiry-close-dialog-reason">Close reason</Label>
+              <Input
+                id="enquiry-close-dialog-reason"
+                value={closeReasonInput}
+                onChange={(event) => {
+                  setCloseReasonInput(event.target.value)
+                  setCloseError('')
+                }}
+                placeholder="Why is this enquiry being closed?"
+              />
+            </div>
+            {closeError && <p role="alert" className="text-sm text-destructive">{closeError}</p>}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setCloseAction(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant={closeAction?.status === 'CLOSED_LOST' ? 'destructive' : 'default'}
+              onClick={submitClose}
+              disabled={updateEnquiry.isPending}
+            >
+              {updateEnquiry.isPending ? 'Closing…' : 'Close enquiry'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Sheet open={open} onOpenChange={reset}>
         <SheetContent className="flex h-full flex-col gap-6 sm:max-w-md">

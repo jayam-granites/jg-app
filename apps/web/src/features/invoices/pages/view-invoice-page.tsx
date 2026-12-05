@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useParams, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, CheckCircle2, FileText, Loader2, MoreHorizontal, Pencil, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet } from 'lucide-react'
-import { useInvoice, useDeleteInvoicePayment, useDeleteInvoiceCommission } from '../hooks/use-invoices'
+import { ArrowLeft, Ban, CheckCircle2, FileText, Loader2, MoreHorizontal, Pencil, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet } from 'lucide-react'
+import { useInvoice, useCancelInvoice, useDeleteInvoicePayment, useDeleteInvoiceCommission } from '../hooks/use-invoices'
 import { useUpdateCustomer } from '@/features/customers/hooks/use-customers'
 import { useLookupOptions, lookupOptionMap, optionColorClasses } from '@/features/masters/hooks/use-lookups'
 import { LOOKUP_GROUPS } from '@jg-app/shared'
@@ -26,6 +26,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
@@ -36,13 +37,15 @@ function round2(value: number) {
 export function ViewInvoicePage() {
   const { id } = useParams({ from: '/invoices/$id' })
   const navigate = useNavigate()
-  const { hasPermission } = useAuth()
+  const { hasPermission, user } = useAuth()
   const canViewInsights = hasPermission('reports:read')
+  const canEditInvoice = user?.role === 'admin' || user?.role === 'superadmin'
   const { data: res, isLoading } = useInvoice(Number(id))
   const { data: statusOptionsRes } = useLookupOptions(LOOKUP_GROUPS.INVOICE_STATUS)
   const deletePayment = useDeleteInvoicePayment()
   const updateCustomer = useUpdateCustomer()
   const deleteCommission = useDeleteInvoiceCommission()
+  const cancelInvoice = useCancelInvoice()
 
   const inv = useMemo(() => (res as any)?.data ?? null, [res])
   const statusMap = useMemo(
@@ -62,6 +65,7 @@ export function ViewInvoicePage() {
   const transport = inv?.invoiceTransports?.[0]
   const subtotal = Number(inv?.subtotal ?? items.reduce((s: number, i: any) => s + Number(i.amount), 0))
   const loadingAmount = Number(inv?.loadingAmount ?? 0)
+  const loadingAdjustment = inv?.loadingAdjustment != null ? Number(inv.loadingAdjustment) : null
   const transportAmount = Number(transport?.amount ?? 0)
   const totalTaxAmount = Number(inv?.totalTaxAmount ?? 0)
   const roundOffAmount = Number(inv?.roundOffAmount ?? 0)
@@ -145,6 +149,22 @@ export function ViewInvoicePage() {
     )
   }
 
+  function cancelCurrentInvoice() {
+    if (!inv) return
+    if (
+      !window.confirm(
+        `Cancel invoice ${inv.invoiceNumber}? Recorded payments will be reversed from accounts. This cannot be undone.`,
+      )
+    ) {
+      return
+    }
+    cancelInvoice.mutate(Number(id), {
+      onError: (error: any) => alert(error?.message || 'Failed to cancel invoice'),
+    })
+  }
+
+  const isCancelled = inv?.status === 'CANCELLED'
+
   if (isLoading) return <PageLoading />
 
   if (!inv) {
@@ -188,7 +208,7 @@ export function ViewInvoicePage() {
               size="sm"
               onClick={openPaymentDialog}
               className="gap-1.5"
-              disabled={balance <= 0.001}
+              disabled={balance <= 0.001 || isCancelled}
             >
               <Wallet className="size-4" /> Record Payment
             </Button>
@@ -210,12 +230,38 @@ export function ViewInvoicePage() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setCloseSaleOpen(true)}
-                  disabled={inv.status === 'PAID'}
+                  disabled={inv.status === 'PAID' || isCancelled}
                 >
                   <CheckCircle2 className="mr-2 size-4" /> Close Sale
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setCommissionOpen(true)}>
+                <DropdownMenuItem
+                  onClick={() => setCommissionOpen(true)}
+                  disabled={isCancelled}
+                >
                   <Users className="mr-2 size-4" /> Add Broker Commission
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {canEditInvoice && (
+                  <DropdownMenuItem
+                    onClick={() =>
+                      navigate({
+                        to: '/invoices/$id',
+                        params: { id: String(id) },
+                        search: { edit: true },
+                      })
+                    }
+                    disabled={isCancelled}
+                  >
+                    <Pencil className="mr-2 size-4" /> Edit Invoice
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  onClick={cancelCurrentInvoice}
+                  disabled={isCancelled || cancelInvoice.isPending}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <Ban className="mr-2 size-4" />
+                  {isCancelled ? 'Invoice Cancelled' : 'Cancel Invoice'}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -373,7 +419,14 @@ export function ViewInvoicePage() {
             </div>
             {loadingAmount > 0 && (
               <div className="flex justify-between text-muted-foreground">
-                <span>Loading / Unloading{Number(inv.loadingRate) > 0 ? ` @ ₹${Number(inv.loadingRate)}/unit` : ''}</span>
+                <span>
+                  Loading / Unloading
+                  {loadingAdjustment != null
+                    ? ' (manual)'
+                    : Number(inv.loadingRate) > 0
+                      ? ` @ ₹${Number(inv.loadingRate)}/unit`
+                      : ''}
+                </span>
                 <span className="font-mono">{loadingAmount.toFixed(2)}</span>
               </div>
             )}
@@ -437,7 +490,7 @@ export function ViewInvoicePage() {
               size="sm"
               onClick={openPaymentDialog}
               className="gap-1.5"
-              disabled={balance <= 0.001}
+              disabled={balance <= 0.001 || isCancelled}
             >
               <Wallet className="size-3.5" /> Add Payment
             </Button>

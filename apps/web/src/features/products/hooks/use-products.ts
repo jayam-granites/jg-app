@@ -15,6 +15,23 @@ export function useProducts() {
   })
 }
 
+export type ProductStockSummaryRow = {
+  productVariantId: number
+  availableQty: number
+  slabCount: number
+}
+
+export function useProductStockSummary() {
+  return useQuery({
+    // Shares the inventory prefix so inventory mutations refresh this summary.
+    queryKey: ['inventory', 'stock-summary'],
+    queryFn: async () => {
+      const res = await (client.api.products['stock-summary'].$get() as Promise<Response>)
+      return res.json() as Promise<{ data: ProductStockSummaryRow[] }>
+    },
+  })
+}
+
 export function useProduct(id: number | null) {
   return useQuery({
     queryKey: ['products', id],

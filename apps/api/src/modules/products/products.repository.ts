@@ -75,6 +75,7 @@ export const productRepository = {
                 skuCode: skus[index],
                 unitId: v.unitId,
                 secondaryUnitId: v.secondaryUnitId ?? null,
+                secondaryUnitConversion: v.secondaryUnitConversion ?? null,
                 mrp: 0,
                 sellingPrice: 0,
                 isActive: true,
@@ -151,6 +152,7 @@ export const productRepository = {
                 skuCode: skus[index],
                 unitId: v.unitId,
                 secondaryUnitId: v.secondaryUnitId ?? null,
+                secondaryUnitConversion: v.secondaryUnitConversion ?? null,
                 attributes: v.attributes?.length
                   ? {
                       create: v.attributes.map((a) => ({
@@ -168,6 +170,7 @@ export const productRepository = {
                 skuCode: skus[index],
                 unitId: v.unitId,
                 secondaryUnitId: v.secondaryUnitId ?? null,
+                secondaryUnitConversion: v.secondaryUnitConversion ?? null,
                 mrp: 0,
                 sellingPrice: 0,
                 isActive: true,

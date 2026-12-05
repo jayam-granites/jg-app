@@ -1,6 +1,6 @@
 import type { InferOutput } from 'valibot'
 import { CreateTaskSchema, UpdateTaskSchema } from '@jg-app/validators'
-import { NotFoundError } from '#/lib/errors'
+import { NotFoundError, ValidationError } from '#/lib/errors'
 import { prisma } from '#/lib/prisma'
 import { enquiriesRepository } from '../enquiries/enquiries.repository'
 import { tasksRepository } from './tasks.repository'
@@ -86,5 +86,17 @@ export const tasksService = {
 
   async archive(id: number) {
     await this.update(id, { isActive: false })
+  },
+
+  async addNote(id: number, notes: string) {
+    const task = await this.getById(id)
+    if (!task.isActive) {
+      throw new ValidationError('Cannot add a follow-up note to an archived task')
+    }
+
+    const timestamp = new Date().toISOString()
+    const entry = `[${timestamp}] ${notes.trim()}`
+    const combined = [task.notes?.trim(), entry].filter(Boolean).join('\n')
+    return tasksRepository.updateNotes(id, combined)
   },
 }

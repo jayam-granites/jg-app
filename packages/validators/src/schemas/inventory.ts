@@ -1,4 +1,4 @@
-import { array, boolean, minLength, minValue, number, object, optional, pipe, string } from 'valibot'
+import { array, boolean, minLength, minValue, nullable, number, object, optional, picklist, pipe, string } from 'valibot'
 
 export const InventorySlabCreateSchema = object({
   serialNo: optional(string()),
@@ -81,10 +81,10 @@ export type CreateInventoryBatchFormData = {
 }
 
 export const UpdateInventoryBatchSchema = object({
-  sellingPriceFrom: optional(number()),
-  sellingPriceTo: optional(number()),
-  buyingPrice: optional(number()),
-  landingPrice: optional(number()),
+  sellingPriceFrom: optional(nullable(pipe(number('Min selling price must be a number'), minValue(0, 'Min selling price cannot be negative')))),
+  sellingPriceTo: optional(nullable(pipe(number('Max selling price must be a number'), minValue(0, 'Max selling price cannot be negative')))),
+  buyingPrice: optional(pipe(number('Buying price must be a number'), minValue(0, 'Buying price cannot be negative'))),
+  landingPrice: optional(pipe(number('Landing price must be a number'), minValue(0, 'Landing price cannot be negative'))),
   remarks: optional(string()),
   isActive: optional(boolean()),
   slabCount: optional(number()),
@@ -94,8 +94,8 @@ export const UpdateInventoryBatchSchema = object({
 })
 
 export type UpdateInventoryBatchFormData = {
-  sellingPriceFrom?: number
-  sellingPriceTo?: number
+  sellingPriceFrom?: number | null
+  sellingPriceTo?: number | null
   buyingPrice?: number
   landingPrice?: number
   remarks?: string
@@ -106,6 +106,20 @@ export type UpdateInventoryBatchFormData = {
   damagedQty?: number
 }
 
+export const AdjustInventoryBatchSchema = object({
+  type: picklist(['ADD', 'REMOVE', 'SET']),
+  quantity: pipe(number('Quantity is required'), minValue(0, 'Quantity cannot be negative')),
+  unit: optional(picklist(['primary', 'secondary'])),
+  reason: optional(string()),
+})
+
+export type AdjustInventoryBatchFormData = {
+  type: 'ADD' | 'REMOVE' | 'SET'
+  quantity: number
+  unit?: 'primary' | 'secondary'
+  reason?: string
+}
+
 export const UpdateInventorySlabSchema = object({
   serialNo: optional(string()),
   length: optional(number()),
@@ -113,6 +127,7 @@ export const UpdateInventorySlabSchema = object({
   thickness: optional(number()),
   sqft: optional(number()),
   isSold: optional(boolean()),
+  isBroken: optional(boolean()),
   remarks: optional(string()),
   isCrack: optional(boolean()),
   crackWidth: optional(number()),
@@ -127,6 +142,7 @@ export type UpdateInventorySlabFormData = {
   thickness?: number
   sqft?: number
   isSold?: boolean
+  isBroken?: boolean
   remarks?: string
   isCrack?: boolean
   crackWidth?: number

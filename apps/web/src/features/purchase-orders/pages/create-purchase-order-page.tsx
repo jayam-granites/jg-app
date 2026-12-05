@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Plus, Trash2, Loader2 } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, Loader2, Check, ChevronsUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import { useCreatePurchaseOrder } from '../hooks/use-purchase-orders'
 import { useSuppliers } from '@/features/suppliers/hooks/use-suppliers'
 import { useProducts } from '@/features/products/hooks/use-products'
+import { SupplierCombobox } from '@/features/suppliers/components/supplier-combobox'
 
 export function CreatePurchaseOrderPage() {
   const navigate = useNavigate()
@@ -32,6 +35,10 @@ export function CreatePurchaseOrderPage() {
   const [selectedVariant, setSelectedVariant] = useState('')
   const [qty, setQty] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
+  const [openProductCombo, setOpenProductCombo] = useState(false)
+  const [productSearch, setProductSearch] = useState('')
+  const [openVariantCombo, setOpenVariantCombo] = useState(false)
+  const [variantSearch, setVariantSearch] = useState('')
 
   const allVariants = products.flatMap((p: any) =>
     (p.variants ?? []).map((v: any) => ({
@@ -106,16 +113,12 @@ export function CreatePurchaseOrderPage() {
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="space-y-2">
             <Label className="text-sm font-semibold">Supplier <span className="text-destructive">*</span></Label>
-            <Select value={supplierId} onValueChange={setSupplierId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select supplier" />
-              </SelectTrigger>
-              <SelectContent>
-                {suppliers.map((s: any) => (
-                  <SelectItem key={s.id} value={String(s.id)}>{s.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SupplierCombobox
+              suppliers={suppliers as any}
+              value={supplierId}
+              onValueChange={setSupplierId}
+              placeholder="Select supplier"
+            />
           </div>
           <div className="space-y-2">
             <Label className="text-sm font-semibold">Expected Date</Label>
@@ -134,31 +137,138 @@ export function CreatePurchaseOrderPage() {
           <div className="grid grid-cols-1 gap-4 rounded-lg border p-4 md:grid-cols-6">
             <div className="space-y-1 md:col-span-2">
               <Label className="text-xs">Product</Label>
-              <Select value={selectedProduct} onValueChange={(v) => { setSelectedProduct(v); setSelectedVariant('') }}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select product" />
-                </SelectTrigger>
-                <SelectContent>
-                  {products.map((p: any) => (
-                    <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Popover
+                open={openProductCombo}
+                onOpenChange={(next) => {
+                  setOpenProductCombo(next)
+                  if (!next) setProductSearch('')
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={openProductCombo}
+                    className={cn('w-full justify-between font-normal', !selectedProduct && 'text-muted-foreground')}
+                  >
+                    <span className="truncate">
+                      {selectedProduct
+                        ? products.find((p: any) => String(p.id) === selectedProduct)?.name ?? 'Select product'
+                        : 'Select product'}
+                    </span>
+                    <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+                  <Command shouldFilter={false}>
+                    <CommandInput placeholder="Search product..." value={productSearch} onValueChange={setProductSearch} />
+                    <CommandList>
+                      {products
+                        .filter((p: any) =>
+                          !productSearch.trim() || p.name?.toLowerCase().includes(productSearch.trim().toLowerCase()),
+                        )
+                        .length === 0 ? (
+                        <div className="py-6 text-center text-sm text-muted-foreground">No matching product.</div>
+                      ) : (
+                        <CommandGroup>
+                          {products
+                            .filter((p: any) =>
+                              !productSearch.trim() || p.name?.toLowerCase().includes(productSearch.trim().toLowerCase()),
+                            )
+                            .map((p: any) => (
+                              <CommandItem
+                                key={p.id}
+                                value={String(p.id)}
+                                onSelect={() => {
+                                  setSelectedProduct(String(p.id))
+                                  setSelectedVariant('')
+                                  setOpenProductCombo(false)
+                                  setProductSearch('')
+                                }}
+                              >
+                                <Check
+                                  className={cn('mr-2 size-4 shrink-0', selectedProduct === String(p.id) ? 'opacity-100' : 'opacity-0')}
+                                  aria-hidden="true"
+                                />
+                                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                              </CommandItem>
+                            ))}
+                        </CommandGroup>
+                      )}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Variant</Label>
-              <Select value={selectedVariant} onValueChange={setSelectedVariant} disabled={!selectedProduct}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select variant" />
-                </SelectTrigger>
-                <SelectContent>
-                  {filteredVariants.map((v: any) => (
-                    <SelectItem key={v.id} value={String(v.id)}>
-                      {v.skuCode} {v.unit ? `(${v.unit.code})` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Popover
+                open={openVariantCombo}
+                onOpenChange={(next) => {
+                  setOpenVariantCombo(next)
+                  if (!next) setVariantSearch('')
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={openVariantCombo}
+                    disabled={!selectedProduct}
+                    className={cn('w-full justify-between font-normal', !selectedVariant && 'text-muted-foreground')}
+                  >
+                    <span className="truncate">
+                      {selectedVariant
+                        ? (() => {
+                            const v = filteredVariants.find((x: any) => String(x.id) === selectedVariant)
+                            return v ? `${v.skuCode}${v.unit?.code ? ` (${v.unit.code})` : ''}` : 'Select variant'
+                          })()
+                        : 'Select variant'}
+                    </span>
+                    <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+                  <Command shouldFilter={false}>
+                    <CommandInput placeholder="Search variant..." value={variantSearch} onValueChange={setVariantSearch} />
+                    <CommandList>
+                      {filteredVariants.filter((v: any) =>
+                        !variantSearch.trim() ||
+                        v.skuCode?.toLowerCase().includes(variantSearch.trim().toLowerCase()),
+                      ).length === 0 ? (
+                        <div className="py-6 text-center text-sm text-muted-foreground">No matching variant.</div>
+                      ) : (
+                        <CommandGroup>
+                          {filteredVariants
+                            .filter((v: any) =>
+                              !variantSearch.trim() ||
+                              v.skuCode?.toLowerCase().includes(variantSearch.trim().toLowerCase()),
+                            )
+                            .map((v: any) => (
+                              <CommandItem
+                                key={v.id}
+                                value={String(v.id)}
+                                onSelect={() => {
+                                  setSelectedVariant(String(v.id))
+                                  setOpenVariantCombo(false)
+                                  setVariantSearch('')
+                                }}
+                              >
+                                <Check
+                                  className={cn('mr-2 size-4 shrink-0', selectedVariant === String(v.id) ? 'opacity-100' : 'opacity-0')}
+                                  aria-hidden="true"
+                                />
+                                <span className="min-w-0 flex-1 truncate">{v.skuCode}{v.unit?.code ? ` (${v.unit.code})` : ''}</span>
+                              </CommandItem>
+                            ))}
+                        </CommandGroup>
+                      )}
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Qty</Label>

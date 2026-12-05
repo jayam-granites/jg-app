@@ -57,6 +57,7 @@ export function EditProductPage() {
             skuCode: v.skuCode,
             unitId: v.unitId,
             secondaryUnitId: v.secondaryUnitId ?? null,
+            secondaryUnitConversion: v.secondaryUnitConversion != null ? Number(v.secondaryUnitConversion) : null,
             attributes: (v.attributes ?? []).map((a: any) => ({
               id: a.id,
               attributeId: a.attributeId,
