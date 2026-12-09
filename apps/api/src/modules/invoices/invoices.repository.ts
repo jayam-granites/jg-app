@@ -72,6 +72,8 @@ export type InvoiceCreateData = {
   roundOffAmount?: number
   grandTotal?: number
   remarks?: string
+  /// Owner of the invoice. Sale users only see and edit their own records.
+  createdById?: string | null
   items: {
     itemType?: string
     productVariantId?: number
@@ -91,9 +93,12 @@ export type InvoiceCreateData = {
 }
 
 export const invoicesRepository = {
-  async findAll(type?: InvoiceNumberScope) {
+  async findAll(type?: InvoiceNumberScope, createdById?: string) {
     return prisma.invoice.findMany({
-      where: type ? { invoiceType: type } : undefined,
+      where: {
+        ...(type ? { invoiceType: type } : {}),
+        ...(createdById ? { createdById } : {}),
+      },
       include: invoiceInclude,
       orderBy: { createdAt: 'desc' },
     })
@@ -151,6 +156,7 @@ export const invoicesRepository = {
         customerId: data.customerId,
         invoiceDate: data.invoiceDate,
         dueDate: data.dueDate ?? null,
+        createdById: data.createdById ?? null,
         isGst: data.isGst ?? false,
         isHalfGst: data.isHalfGst ?? false,
         isTaxInclusive: data.isTaxInclusive ?? false,

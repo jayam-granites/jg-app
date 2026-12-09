@@ -53,7 +53,7 @@ The value is rounded to two decimals and shown in the preview table.
 
 ## API endpoints
 
-All endpoints are under `/api/products/import` and inherit product permissions. Downloads require `catalog:read`; uploads and commits require `cost_control:write` (in addition to `catalog:write` in the UI):
+All endpoints are under `/api/products/import` and inherit product permissions. Downloads require `catalog:read`; uploads and commits require `catalog:write`:
 
 | Method | Path | Description |
 |---|---|---|

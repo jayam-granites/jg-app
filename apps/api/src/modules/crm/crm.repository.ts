@@ -17,11 +17,12 @@ export type OpenTaskLink = {
   transportId: number | null
 }
 
-export async function findActiveContacts() {
+export async function findActiveContacts(scopedUserId?: string) {
+  const owned = scopedUserId ? { createdById: scopedUserId } : {}
   const [enquiries, resources, customers, suppliers, brokers, transportProviders, openTasks] =
     await Promise.all([
       prisma.customerEnquiry.findMany({
-        where: { isActive: true },
+        where: { isActive: true, ...owned },
         select: { id: true, customerName: true, mobile: true, requirementsNotes: true },
       }),
       prisma.resourceContact.findMany({
@@ -35,7 +36,7 @@ export async function findActiveContacts() {
         },
       }),
       prisma.customer.findMany({
-        where: { isActive: true },
+        where: { isActive: true, ...owned },
         select: { id: true, name: true, mobile: true, address: true },
       }),
       prisma.supplier.findMany({
@@ -51,7 +52,7 @@ export async function findActiveContacts() {
         select: { id: true, name: true, mobile: true, vehicleNumber: true, address: true },
       }),
       prisma.task.findMany({
-        where: { isActive: true, status: { in: ['PENDING', 'IN_PROGRESS'] } },
+        where: { isActive: true, status: { in: ['PENDING', 'IN_PROGRESS'] }, ...owned },
         select: {
           enquiryId: true,
           resourceId: true,

@@ -36,6 +36,8 @@ describe('calculateReceiptBilling', () => {
     expect(result.summary.gstInvoiceGst).toBe(18)
     expect(result.summary.gstInvoiceTotal).toBe(118)
     expect(result.lines.map((line) => line.cashPortion)).toEqual([31, 121])
-    expect(result.lines.reduce((sum, line) => sum + (line.cashPortion ?? 0), 0)).toBe(result.summary.cashPortion)
+    expect(result.lines.reduce((sum, line) => sum + (line.cashPortion ?? 0), 0)).toBe(
+      result.summary.cashPortion ?? 0,
+    )
   })
 })

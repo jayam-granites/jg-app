@@ -35,7 +35,7 @@ import {
   type AuthEnvironment,
 } from '#/middleware/authorization'
 
-const readWrite = (read: Permission, write: Permission) =>
+const readWrite = (read: Permission | readonly Permission[], write: Permission | readonly Permission[]) =>
   requireRoutePermissions({ GET: read, POST: write, PUT: write, PATCH: write, DELETE: write })
 
 const api = new Hono<AuthEnvironment>()
@@ -56,45 +56,49 @@ const api = new Hono<AuthEnvironment>()
     })
   })
   .use('/users/*', requirePermission('users:manage'))
-  .use('/settings/*', requirePermission('system:manage'))
-  .use('/dashboard/*', requirePermission('reports:read'))
-  .use('/reports/*', requirePermission('reports:read'))
-  .use('/enquiries/*', readWrite('enquiries:read', 'enquiries:write'))
-  .use('/enquiries/:id/follow-ups', requirePermission('enquiries:follow_up'))
-  .use('/tasks/*', readWrite('enquiries:read', 'enquiries:write'))
-  .use('/crm/*', requirePermission('enquiries:read'))
-  .use('/resources/*', readWrite('enquiries:read', 'enquiries:write'))
-  .use('/customers/*', readWrite('billing:read', 'billing:write'))
-  .use('/measurements/*', readWrite('billing:read', 'billing:write'))
-  .use('/slabs/*', readWrite('billing:read', 'billing:write'))
-  .use('/invoices/*', readWrite('billing:read', 'billing:write'))
-  .use('/upi-profiles/*', readWrite('billing:read', 'billing:write'))
+  .use('/settings/*', requirePermission('settings:manage'))
+  .use('/dashboard/*', requirePermission('dashboard:read'))
+  .use('/reports/*', requirePermission('accounting:read'))
+  .use('/enquiries/*', readWrite('orders:read', 'orders:write'))
+  .use('/enquiries/:id/follow-ups', requirePermission('orders:write'))
+  .use('/tasks/*', readWrite('orders:read', 'orders:write'))
+  .use('/crm/*', requirePermission('orders:read'))
+  .use('/resources/*', readWrite('orders:read', 'orders:write'))
+  .use('/customers/*', readWrite('customers:read', 'customers:write'))
+  .use('/measurements/*', readWrite('invoices:read', 'invoices:write'))
+  .use('/slabs/*', readWrite('invoices:read', 'invoices:write'))
+  .use('/invoices/*', readWrite('invoices:read', 'invoices:write'))
+  .use('/upi-profiles/*', readWrite('invoices:read', 'invoices:write'))
   .use('/brokers/*', requireRoutePermissions({
-    GET: 'billing:read',
-    POST: 'billing:write',
-    PUT: 'billing:write',
+    GET: 'invoices:read',
+    POST: 'invoices:write',
+    PUT: 'invoices:write',
+    // Destructive master-data edits stay with admins.
+    DELETE: 'invoices:manage',
   }))
   .use('/transport/*', requireRoutePermissions({
-    GET: 'billing:read',
-    POST: 'billing:write',
-    PUT: 'billing:write',
+    GET: 'invoices:read',
+    POST: 'invoices:write',
+    PUT: 'invoices:write',
+    DELETE: 'invoices:manage',
   }))
-  .use('/products/*', readWrite('catalog:read', 'cost_control:write'))
+  // Sale can read stock levels but not mutating catalog cost data.
+  .use('/products/*', readWrite('catalog:read', 'catalog:write'))
   .use('/masters/*', readWrite('catalog:read', 'catalog:write'))
-  .use('/suppliers/*', readWrite('cost_control:read', 'cost_control:write'))
-  .use('/expenses/*', readWrite('cost_control:read', 'cost_control:write'))
-  .use('/usage-logs/*', readWrite('cost_control:read', 'cost_control:write'))
-  .use('/expense-schedules/*', readWrite('cost_control:read', 'cost_control:write'))
-  .use('/purchase-orders/*', readWrite('cost_control:read', 'cost_control:write'))
-  .use('/purchase-receipts/*', readWrite('cost_control:read', 'cost_control:write'))
-  .use('/inventory/*', readWrite('cost_control:read', 'cost_control:write'))
+  .use('/suppliers/*', readWrite('accounting:read', 'accounting:write'))
+  .use('/expenses/*', readWrite('accounting:read', 'accounting:write'))
+  .use('/usage-logs/*', readWrite('accounting:read', 'accounting:write'))
+  .use('/expense-schedules/*', readWrite('accounting:read', 'accounting:write'))
+  .use('/purchase-orders/*', readWrite('accounting:read', 'accounting:write'))
+  .use('/purchase-receipts/*', readWrite('accounting:read', 'accounting:write'))
+  .use('/inventory/*', readWrite(['catalog:read', 'accounting:read'], 'accounting:write'))
   // Account statements are reports; the plain account list is readable for billing selection.
-  .use('/accounts/:id/statement', requirePermission('reports:read'))
+  .use('/accounts/:id/statement', requirePermission('accounting:read'))
   .use('/accounts/*', requireRoutePermissions({
-    GET: 'billing:read',
-    POST: 'cost_control:write',
-    PUT: 'cost_control:write',
-    DELETE: 'cost_control:write',
+    GET: 'invoices:read',
+    POST: 'accounting:write',
+    PUT: 'accounting:write',
+    DELETE: 'accounting:write',
   }))
   .route('/users', userRoutes)
   .route('/products/import', productImportRoutes)

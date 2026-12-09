@@ -8,12 +8,15 @@ import { cn } from '@/lib/utils'
 import { useProduct } from '../hooks/use-products'
 import { PageLoading } from '@/shared/components/page-loading'
 import { formatDate } from '@/lib/date'
+import { useAuth } from '@/providers/auth'
 
 export function ProductDetailPage() {
   const { id } = useParams({ from: '/products/$id' })
   const productId = Number(id)
   const navigate = useNavigate()
   const { data: productRes, isLoading } = useProduct(productId)
+  const { hasPermission } = useAuth()
+  const canWrite = hasPermission('catalog:write')
 
   const product = (productRes as any)?.data
 
@@ -56,9 +59,11 @@ export function ProductDetailPage() {
             </p>
           </div>
         </div>
-        <Button onClick={() => navigate({ to: `/products/${product.id}/edit` })}>
-          <Pencil className="mr-2 size-4" /> Edit Product
-        </Button>
+        {canWrite && (
+          <Button onClick={() => navigate({ to: `/products/${product.id}/edit` })}>
+            <Pencil className="mr-2 size-4" /> Edit Product
+          </Button>
+        )}
       </div>
 
       {/* Product Info */}

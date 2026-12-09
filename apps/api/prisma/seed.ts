@@ -15,8 +15,8 @@ function resolveAdminRole(prefix: 'SEED_SUPER_ADMIN' | 'SEED_ADMIN', fallback: A
 
   const configured = process.env.SEED_ADMIN_ROLE?.trim().toLowerCase()
   if (!configured) return fallback
-  if (configured !== 'admin' && configured !== 'superadmin') {
-    throw new Error('SEED_ADMIN_ROLE must be either "admin" or "superadmin"')
+  if (configured !== 'admin' && configured !== 'super_admin') {
+    throw new Error('SEED_ADMIN_ROLE must be either "admin" or "super_admin"')
   }
   return configured
 }
@@ -25,7 +25,7 @@ function readAdminSeed(prefix: 'SEED_SUPER_ADMIN' | 'SEED_ADMIN', fallbackRole: 
   const role = resolveAdminRole(prefix, fallbackRole)
   const email = process.env[`${prefix}_EMAIL`]?.trim().toLowerCase()
   const password = process.env[`${prefix}_PASSWORD`]
-  const name = process.env[`${prefix}_NAME`]?.trim() || (role === 'superadmin' ? 'Super Admin' : 'Admin')
+  const name = process.env[`${prefix}_NAME`]?.trim() || (role === 'super_admin' ? 'Super Admin' : 'Admin')
 
   if (!email && !password) return null
   if (!email || !password) {
@@ -72,7 +72,7 @@ async function seedAdmin({ email, password, name, role }: AdminSeed) {
  */
 export async function runSeed() {
   const admins = [
-    readAdminSeed('SEED_SUPER_ADMIN', 'superadmin'),
+    readAdminSeed('SEED_SUPER_ADMIN', 'super_admin'),
     readAdminSeed('SEED_ADMIN', 'admin'),
   ].filter((admin): admin is AdminSeed => admin !== null)
 

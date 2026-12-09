@@ -1,8 +1,16 @@
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
+import { accessControl, authRoles } from '@jg-app/shared'
 import { prisma } from '#/lib/prisma'
 import { env } from '#/config/env'
+
+/**
+ * Better Auth access-control definitions shared with the web client. The API
+ * enforces these permissions in `middleware/authorization.ts`; the client uses
+ * the same definitions to hide inaccessible navigation and actions.
+ */
+export const authz = { ac: accessControl, roles: authRoles } as const
 
 export const auth = betterAuth({
   appName: 'Jayam Granites',
@@ -19,7 +27,7 @@ export const auth = betterAuth({
       role: {
         type: 'string',
         required: true,
-        defaultValue: 'sales',
+        defaultValue: 'sale',
         input: false,
       },
     },

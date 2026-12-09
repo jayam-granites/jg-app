@@ -6,6 +6,7 @@ import {
   type CrmContact,
 } from '@jg-app/validators'
 import { ValidationError } from '#/lib/errors'
+import { ownerFilter, type ScopedUser } from '#/lib/ownership'
 import { countOpenTasks, findActiveContacts, type CrmEntityKey } from './crm.repository'
 
 type CrmQuery = InferOutput<typeof CrmContactQuerySchema>
@@ -109,8 +110,8 @@ function makeContact(
 }
 
 export const crmService = {
-  async getContacts(query: CrmQuery): Promise<CrmContact[]> {
-    const rows = await findActiveContacts()
+  async getContacts(query: CrmQuery, user: ScopedUser): Promise<CrmContact[]> {
+    const rows = await findActiveContacts(ownerFilter(user).createdById)
     const counts = countOpenTasks(rows.openTasks)
 
     const contacts: CrmContact[] = [

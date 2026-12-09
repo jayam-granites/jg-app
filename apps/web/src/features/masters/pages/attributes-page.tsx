@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TagInput } from '@/components/ui/tag-input'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useAuth } from '@/providers/auth'
 import {
   useAttributes,
   useCategories,
@@ -44,6 +45,8 @@ export function AttributesPage() {
   const createAttribute = useCreateAttribute()
   const updateAttribute = useUpdateAttribute()
   const deleteAttribute = useDeleteAttribute()
+  const { hasPermission } = useAuth()
+  const canWrite = hasPermission('catalog:write')
 
   const attributes = attributesRes?.data ?? []
   const categories = categoriesRes?.data ?? []
@@ -285,16 +288,18 @@ export function AttributesPage() {
       title="Attributes"
       description="Define product attributes like thickness, finish, and size for variant management"
       action={
-        <Button onClick={() => setIsOpen(true)} className="rounded-lg shadow-xs">
-          <Plus className="mr-2 size-4" /> Create Attribute
-        </Button>
+        canWrite ? (
+          <Button onClick={() => setIsOpen(true)} className="rounded-lg shadow-xs">
+            <Plus className="mr-2 size-4" /> Create Attribute
+          </Button>
+        ) : undefined
       }
     >
       <DataTable
         columns={columns}
         data={tableData}
         searchKey={{ id: 'name', placeholder: 'Search attributes...' }}
-        rowActions={rowActions}
+        rowActions={canWrite ? rowActions : undefined}
         isLoading={isLoading}
         emptyState={{
           title: 'No attributes found',

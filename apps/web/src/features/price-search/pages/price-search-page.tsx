@@ -72,7 +72,7 @@ function formatPrice(value: number | null): string {
 export function PriceSearchPage() {
   const { data: inventoryRes, isLoading } = useInventory()
   const { hasPermission } = useAuth()
-  const canViewCosts = hasPermission('cost_control:read')
+  const canViewCosts = hasPermission('accounting:read')
   const batches = inventoryRes?.data ?? []
 
   const tableData: PriceRow[] = useMemo(() => {

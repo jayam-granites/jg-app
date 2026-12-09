@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { Hono } from 'hono'
-import type { AppRole } from '@jg-app/shared'
+import { permissionsForRole, type AppRole } from '@jg-app/shared'
 import {
   redactCostFields,
   requirePermission,
@@ -12,7 +12,9 @@ function createApp(role: AppRole | null) {
   const app = new Hono<AuthEnvironment>()
 
   app.use('*', async (c, next) => {
-    if (role) c.set('user', { id: 'user-1', role })
+    if (role) {
+      c.set('user', { id: 'user-1', role, permissions: permissionsForRole(role) })
+    }
     await next()
   })
 
@@ -30,7 +32,7 @@ function createApp(role: AppRole | null) {
 describe('authorization middleware', () => {
   it('returns 401 without a verified user', async () => {
     const app = createApp(null)
-    app.use('/reports', requirePermission('reports:read'))
+    app.use('/reports', requirePermission('accounting:read'))
     app.get('/reports', (c) => c.json({ ok: true }))
 
     const response = await app.request('/reports')
@@ -41,20 +43,20 @@ describe('authorization middleware', () => {
   })
 
   it('returns 403 with a clear code when a permission is missing', async () => {
-    const app = createApp('sales')
-    app.use('/reports', requirePermission('reports:read'))
+    const app = createApp('sale')
+    app.use('/reports', requirePermission('accounting:read'))
     app.get('/reports', (c) => c.json({ ok: true }))
 
     const response = await app.request('/reports')
     expect(response.status).toBe(403)
     const body = (await response.json()) as { error: { code: string; message: string } }
     expect(body.error.code).toBe('FORBIDDEN')
-    expect(body.error.message).toContain('reports:read')
+    expect(body.error.message).toContain('accounting:read')
   })
 
   it('allows roles that have the required permission', async () => {
     const app = createApp('admin')
-    app.use('/reports', requirePermission('reports:read'))
+    app.use('/reports', requirePermission('accounting:read'))
     app.get('/reports', (c) => c.json({ ok: true }))
 
     const response = await app.request('/reports')
@@ -62,10 +64,10 @@ describe('authorization middleware', () => {
   })
 
   it('enforces permissions per HTTP method', async () => {
-    const app = createApp('sales')
+    const app = createApp('sale')
     app.use(
       '/invoices',
-      requireRoutePermissions({ GET: 'billing:read', POST: 'billing:write' }),
+      requireRoutePermissions({ GET: 'invoices:read', POST: 'invoices:write' }),
     )
     app.get('/invoices', (c) => c.json({ method: 'get' }))
     app.post('/invoices', (c) => c.json({ method: 'post' }))
@@ -74,20 +76,21 @@ describe('authorization middleware', () => {
     expect((await app.request('/invoices', { method: 'POST' })).status).toBe(200)
   })
 
-  it('blocks sales users from cost-control mutations', async () => {
-    const app = createApp('sales')
+  it('blocks sale users from accounting mutations', async () => {
+    const app = createApp('sale')
     app.use(
       '/expenses',
-      requireRoutePermissions({ GET: 'cost_control:read', POST: 'cost_control:write' }),
+      requireRoutePermissions({ GET: 'accounting:read', POST: 'accounting:write' }),
     )
     app.get('/expenses', (c) => c.json({ ok: true }))
+    app.post('/expenses', (c) => c.json({ ok: true }))
 
     expect((await app.request('/expenses')).status).toBe(403)
     expect((await app.request('/expenses', { method: 'POST' })).status).toBe(403)
   })
 
-  it('strips nested cost and balance fields from sales responses', async () => {
-    const app = createApp('sales')
+  it('strips nested cost and balance fields from sale responses', async () => {
+    const app = createApp('sale')
     app.use('*', redactCostFields)
     app.get('/data', (c) =>
       c.json({
@@ -111,7 +114,7 @@ describe('authorization middleware', () => {
     expect(body.data.nested.margin).toBeUndefined()
   })
 
-  it('keeps cost fields for roles with cost_control:read', async () => {
+  it('keeps cost fields for roles with accounting:read', async () => {
     const app = createApp('admin')
     app.use('*', redactCostFields)
     app.get('/data', (c) =>

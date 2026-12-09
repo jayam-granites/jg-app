@@ -1,5 +1,5 @@
 import { createMiddleware } from 'hono/factory'
-import { normalizeRole } from '@jg-app/shared'
+import { normalizeRole, permissionsForRole } from '@jg-app/shared'
 import { auth } from '#/lib/auth'
 import { prisma } from '#/lib/prisma'
 import type { AuthEnvironment } from './authorization'
@@ -40,6 +40,6 @@ export const authMiddleware = createMiddleware<AuthEnvironment>(async (c, next) 
   }
 
   c.set('authSession', session)
-  c.set('user', { id: session.user.id, role })
+  c.set('user', { id: session.user.id, role, permissions: permissionsForRole(role) })
   await next()
 })

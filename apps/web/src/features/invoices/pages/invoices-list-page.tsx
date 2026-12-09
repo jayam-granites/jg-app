@@ -37,9 +37,9 @@ type InvoiceRow = {
 
 function InvoicesListPage() {
   const navigate = useNavigate()
-  const { hasPermission, user } = useAuth()
-  const canViewInsights = hasPermission('reports:read')
-  const canEditInvoice = user?.role === 'admin' || user?.role === 'superadmin'
+  const { hasPermission } = useAuth()
+  const canViewInsights = hasPermission('accounting:read')
+  const canEditInvoice = hasPermission('invoices:manage')
   const [invoiceTypeFilter, setInvoiceTypeFilter] = useState<'all' | 'gst' | 'normal'>('all')
   const { data: invoicesRes, isLoading } = useInvoices(
     invoiceTypeFilter === 'all' ? undefined : invoiceTypeFilter,

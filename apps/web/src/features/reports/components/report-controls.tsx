@@ -41,7 +41,7 @@ export function ReportControls({
 }: ReportControlsProps) {
   const { hasPermission } = useAuth()
   const [exporting, setExporting] = useState(false)
-  const canExport = hasPermission('reports:export')
+  const canExport = hasPermission('accounting:export')
   const hasData = Boolean(data && (data.series.length > 0 || data.invoices.length > 0))
 
   async function handleExcel() {

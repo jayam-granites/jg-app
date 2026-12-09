@@ -102,7 +102,7 @@ const RestoreBackupSchema = object({
 
 export const settingsRoutes = new Hono<AuthEnvironment>()
   .use('*', bodyLimit({ maxSize: 4 * 1024 * 1024 }))
-  .use('*', requirePermission('system:manage'))
+  .use('*', requirePermission('settings:manage'))
   .get('/profile', async (c) => {
     const profile = await settingsService.getProfile()
     return c.json({ data: profile })

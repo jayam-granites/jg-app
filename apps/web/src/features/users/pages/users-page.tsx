@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Ban, CheckCircle2, KeyRound, MoreHorizontal, Plus, Shield, Trash2, UsersRound } from 'lucide-react'
-import { canManageRole, normalizeRole, ROLES, type AppRole, type User, type UserDto } from '@jg-app/shared'
+import { canManageRole, normalizeRole, ROLE_LABELS, ROLES, type AppRole, type User, type UserDto } from '@jg-app/shared'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -40,14 +40,10 @@ import {
   useUsers,
 } from '../hooks/use-users'
 
-const roleLabels: Record<AppRole, string> = {
-  sales: 'Sales',
-  admin: 'Admin',
-  superadmin: 'Super admin',
-}
+const roleLabels = ROLE_LABELS
 
 function labelForRole(role: string): string {
-  return roleLabels[normalizeRole(role) ?? 'sales']
+  return roleLabels[normalizeRole(role) ?? 'sale']
 }
 
 export function UsersPage() {
@@ -59,12 +55,12 @@ export function UsersPage() {
   const updatePassword = useUpdateUserPassword()
   const { user } = useAuth()
   const callerId = user?.id
-  const callerRole = user?.role ?? 'sales'
+  const callerRole = user?.role ?? 'sale'
   const assignableRoles = ROLES.filter((role) => canManageRole(callerRole, role))
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole] = useState<AppRole>('sales')
+  const [role, setRole] = useState<AppRole>('sale')
   const [passwordUser, setPasswordUser] = useState<User | null>(null)
   const [newPassword, setNewPassword] = useState('')
   const users = response?.data ?? []
@@ -77,7 +73,7 @@ export function UsersPage() {
         setName('')
         setEmail('')
         setPassword('')
-        setRole('sales')
+        setRole('sale')
       },
     })
   }
@@ -159,8 +155,8 @@ export function UsersPage() {
                   <TableBody>
                     {users.map((user) => {
                       const isSelf = user.id === callerId
-                      const targetRole = normalizeRole(user.role) ?? 'sales'
-                      const isSuperAdmin = targetRole === 'superadmin'
+                      const targetRole = normalizeRole(user.role) ?? 'sale'
+                      const isSuperAdmin = targetRole === 'super_admin'
                       const canManageTarget = canManageRole(callerRole, targetRole)
 
                       return (
@@ -360,7 +356,7 @@ export function UsersPage() {
                 <div key={item} className="flex items-center justify-between gap-3 text-sm">
                   <span>{roleLabels[item]}</span>
                   <span className="text-xs text-muted-foreground">
-                    {item === 'sales' ? 'Base access' : item === 'superadmin' ? 'Full access' : 'Elevated access'}
+                    {item === 'sale' ? 'Scoped access' : item === 'super_admin' ? 'Full access' : 'Operational access'}
                   </span>
                 </div>
               ))}

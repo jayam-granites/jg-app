@@ -2991,7 +2991,7 @@
     {
       "email": "mohan@jgapp.com",
       "name": "Mohanraj",
-      "role": "superadmin",
+      "role": "super_admin",
       "emailVerified": true,
       "isSuspended": false
     },

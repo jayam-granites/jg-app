@@ -19,7 +19,7 @@ async function findManagedUser(tx: Prisma.TransactionClient, id: string, caller:
   if (!targetRole || !canManageRole(caller.role, targetRole)) {
     throw new ForbiddenError('You cannot manage this user')
   }
-  if (targetRole === 'superadmin' && caller.role !== 'superadmin') {
+  if (targetRole === 'super_admin' && caller.role !== 'super_admin') {
     throw new ForbiddenError('Only a super admin can manage super admin accounts')
   }
   return user
@@ -51,7 +51,7 @@ export const userService = {
     await prisma.$transaction(
       async (tx) => {
         const user = await findManagedUser(tx, id, caller)
-        if (normalizeRole(user.role) === 'superadmin' && role !== 'superadmin') {
+        if (normalizeRole(user.role) === 'super_admin' && role !== 'super_admin') {
           await this.ensureAnotherSuperAdmin(tx, id)
         }
 
@@ -66,7 +66,7 @@ export const userService = {
     await prisma.$transaction(
       async (tx) => {
         const user = await findManagedUser(tx, id, caller)
-        if (normalizeRole(user.role) === 'superadmin') await this.ensureAnotherSuperAdmin(tx, id)
+        if (normalizeRole(user.role) === 'super_admin') await this.ensureAnotherSuperAdmin(tx, id)
         await tx.user.delete({ where: { id } })
       },
       { isolationLevel: 'Serializable' },
@@ -122,7 +122,12 @@ export const userService = {
 
   async ensureAnotherSuperAdmin(tx: Prisma.TransactionClient, excludedId: string): Promise<void> {
     const remaining = await tx.user.count({
-      where: { role: { in: ['superadmin', 'super_admin'] }, id: { not: excludedId } },
+      where: {
+        // Include legacy spellings so the safeguard still holds on databases
+        // that have not run the role-normalisation migration yet.
+        role: { in: ['super_admin', 'superadmin', 'super-admin', 'super admin'] },
+        id: { not: excludedId },
+      },
     })
     if (remaining === 0) {
       throw new ForbiddenError('The last super admin cannot be demoted or deleted')

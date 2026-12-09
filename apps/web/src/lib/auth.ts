@@ -1,6 +1,7 @@
 import {
   hasPermission as hasRolePermission,
   normalizeRole,
+  ROLE_LABELS,
   type AppRole,
   type Permission,
 } from '@jg-app/shared'
@@ -52,8 +53,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 export function formatRoleLabel(role: AppRole | string | null | undefined): string {
   const normalized = normalizeRole(role)
   if (!normalized) return 'Unknown'
-  if (normalized === 'superadmin') return 'Super admin'
-  return normalized.charAt(0).toUpperCase() + normalized.slice(1)
+  return ROLE_LABELS[normalized]
 }
 
 export function hasPermission(user: CurrentUser | null, permission: Permission): boolean {
@@ -78,8 +78,8 @@ export function defaultRouteFor(
   user: CurrentUser | null,
 ): '/' | '/invoices' | '/enquiries' | '/tasks' | '/login' {
   if (!user) return '/login'
-  if (hasPermission(user, 'reports:read')) return '/'
-  if (hasPermission(user, 'billing:read')) return '/invoices'
-  if (hasPermission(user, 'enquiries:read')) return '/enquiries'
+  if (hasPermission(user, 'dashboard:read')) return '/'
+  if (hasPermission(user, 'invoices:read')) return '/invoices'
+  if (hasPermission(user, 'orders:read')) return '/enquiries'
   return '/tasks'
 }

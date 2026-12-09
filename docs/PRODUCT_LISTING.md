@@ -47,14 +47,14 @@
 ## Create / edit / delete
 
 - **Add Product** → `/products/create`. Shown unconditionally (not permission-gated in the page).
-- **Bulk Upload** → `ProductImportDialog`; gated by `canWrite = catalog:write && cost_control:write`.
+- **Bulk Upload** → `ProductImportDialog`; gated by `canWrite = catalog:write`.
 - **Product name** → detail page `/products/:id`; edit route is `/products/:id/edit`.
 - `rowActions` (Edit, Delete with `confirm()`) are defined at `products-page.tsx:143–163`, but **no column with `id: 'actions'` exists** in the column list. `data-table.tsx:290–292` only renders row actions inside an `actions` cell, so the Edit/Delete row menu is currently unreachable from the list.
 - Create / update / delete mutations invalidate `['products']`, so the list refetches after a write.
 
 ## API & permissions
 
-- `GET /products` requires `catalog:read`; write methods require `cost_control:write` (`apps/api/src/routes/index.ts:37–42`, `:81`). Global session auth is applied in `apps/api/src/app.ts` / `middleware/auth.ts`.
+- `GET /products` requires `catalog:read`; write methods require `catalog:write` (`apps/api/src/routes/index.ts`). Global session auth is applied in `apps/api/src/app.ts` / `middleware/auth.ts`.
 - Route handlers are thin wrappers around the service; `getById` throws `NotFoundError` when missing.
 - Delete is a **hard delete** (`prisma.product.delete`), not a soft delete.
 

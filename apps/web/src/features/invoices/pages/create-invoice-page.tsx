@@ -78,8 +78,8 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as { customerId?: number; measurementId?: number }
 
-  const { user, isLoading: authLoading } = useAuth()
-  const canEditSavedInvoice = user?.role === 'admin' || user?.role === 'superadmin'
+  const { hasPermission, isLoading: authLoading } = useAuth()
+  const canEditSavedInvoice = hasPermission('invoices:manage')
   const isEditing = invoiceId !== undefined && invoiceId !== null
 
   const createInvoice = useCreateInvoice()

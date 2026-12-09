@@ -18,9 +18,9 @@ function AccessDeniedPage() {
   const { user, refresh, hasPermission } = useAuth()
 
   const landingRoute = (): ReturnType<typeof defaultRouteFor> => {
-    if (hasPermission('reports:read')) return '/'
-    if (hasPermission('billing:read')) return '/invoices'
-    if (hasPermission('enquiries:read')) return '/enquiries'
+    if (hasPermission('dashboard:read')) return '/'
+    if (hasPermission('invoices:read')) return '/invoices'
+    if (hasPermission('orders:read')) return '/enquiries'
     return '/tasks'
   }
 

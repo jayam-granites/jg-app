@@ -1,16 +1,24 @@
 import { prisma } from '#/lib/prisma'
 
 export const slabsRepository = {
-  async findAll() {
+  async findAll(createdById?: string) {
     return prisma.slab.findMany({
+      where: createdById ? { measurement: { createdById } } : undefined,
       include: { product: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' },
     })
   },
 
-  async findByProductId(productId: number) {
+  async findById(id: number) {
+    return prisma.slab.findUnique({ where: { id } })
+  },
+
+  async findByProductId(productId: number, createdById?: string) {
     return prisma.slab.findMany({
-      where: { productId },
+      where: {
+        productId,
+        ...(createdById ? { measurement: { createdById } } : {}),
+      },
       orderBy: { slabNumber: 'asc' },
     })
   },

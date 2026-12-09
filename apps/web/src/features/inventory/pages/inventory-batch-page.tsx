@@ -14,6 +14,7 @@ import { formatProductVariantLabel } from '@/features/products/product-display'
 import { formatDate } from '@/lib/date'
 import { PageLoading } from '@/shared/components/page-loading'
 import { formatQty, formatSqft, formatStockSummary, getSlabTotalSqft, getStockMode, unitLabel } from '../inventory-stock'
+import { useAuth } from '@/providers/auth'
 
 function calcSqft(l: number, w: number) {
   if (l > 0 && w > 0) return (l * w) / 144
@@ -39,6 +40,9 @@ export function InventoryBatchPage() {
   const deleteSlabMutation = useDeleteInventorySlab()
   const updateBatchMutation = useUpdateInventoryBatch()
   const adjustBatch = useAdjustInventoryBatch()
+  const { hasPermission } = useAuth()
+  const canManage = hasPermission('accounting:write')
+  const canViewCosts = hasPermission('accounting:read')
   const batch = batchRes?.data
 
   const [priceDialogOpen, setPriceDialogOpen] = useState(false)
@@ -443,12 +447,16 @@ export function InventoryBatchPage() {
           <p className="text-sm text-muted-foreground">SKU: {batch.productVariant?.skuCode}</p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="outline" onClick={openPriceDialog}>
-            <Pencil className="mr-2 size-4" /> Update Prices
-          </Button>
-          <Button variant="outline" onClick={openAdjustDialog}>
-            <ArrowUpDown className="mr-2 size-4" /> Adjust Stock
-          </Button>
+          {canManage && (
+            <>
+              <Button variant="outline" onClick={openPriceDialog}>
+                <Pencil className="mr-2 size-4" /> Update Prices
+              </Button>
+              <Button variant="outline" onClick={openAdjustDialog}>
+                <ArrowUpDown className="mr-2 size-4" /> Adjust Stock
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -477,22 +485,26 @@ export function InventoryBatchPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-semibold text-muted-foreground">Buying Price</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-lg font-medium">₹{Number(batch.buyingPrice).toLocaleString('en-IN')}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-semibold text-muted-foreground">Landing Price</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-lg font-medium">₹{Number(batch.landingPrice).toLocaleString('en-IN')}</p>
-          </CardContent>
-        </Card>
+        {canViewCosts && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm font-semibold text-muted-foreground">Buying Price</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-lg font-medium">₹{Number(batch.buyingPrice).toLocaleString('en-IN')}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm font-semibold text-muted-foreground">Landing Price</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-lg font-medium">₹{Number(batch.landingPrice).toLocaleString('en-IN')}</p>
+              </CardContent>
+            </Card>
+          </>
+        )}
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-semibold text-muted-foreground">Min Selling Price</CardTitle>
@@ -603,19 +615,23 @@ export function InventoryBatchPage() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={startAddSlab} disabled={createSlabs.isPending}>
-              <Plus className="mr-1 size-4" /> Add Slab
-            </Button>
-            {newSlabs.length > 0 && (
-              <Button
-                ref={saveAllButtonRef}
-                type="button"
-                size="sm"
-                onClick={() => void saveAllSlabs()}
-                disabled={createSlabs.isPending}
-              >
-                {createSlabs.isPending ? 'Saving...' : `Save All (${newSlabs.length})`}
-              </Button>
+            {canManage && (
+              <>
+                <Button type="button" size="sm" variant="outline" onClick={startAddSlab} disabled={createSlabs.isPending}>
+                  <Plus className="mr-1 size-4" /> Add Slab
+                </Button>
+                {newSlabs.length > 0 && (
+                  <Button
+                    ref={saveAllButtonRef}
+                    type="button"
+                    size="sm"
+                    onClick={() => void saveAllSlabs()}
+                    disabled={createSlabs.isPending}
+                  >
+                    {createSlabs.isPending ? 'Saving...' : `Save All (${newSlabs.length})`}
+                  </Button>
+                )}
+              </>
             )}
           </div>
         </CardHeader>
@@ -790,9 +806,11 @@ export function InventoryBatchPage() {
                           {slab.isCrack && (
                             <Badge variant="outline" className="bg-warning/12 text-warning border-warning/30 rounded-full text-xs px-2">Cracks</Badge>
                           )}
-                          <Button type="button" size="sm" variant="outline" onClick={() => openCrackDialog(slab)}>
-                            {slab.isCrack ? 'Edit cracks' : 'Mark as cracks'}
-                          </Button>
+                          {canManage && (
+                            <Button type="button" size="sm" variant="outline" onClick={() => openCrackDialog(slab)}>
+                              {slab.isCrack ? 'Edit cracks' : 'Mark as cracks'}
+                            </Button>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-2 text-center">
@@ -833,7 +851,7 @@ export function InventoryBatchPage() {
                               <X />
                             </Button>
                           </div>
-                        ) : (
+                        ) : canManage ? (
                           <div className="flex justify-end gap-1">
                             <Button
                               type="button"
@@ -888,7 +906,7 @@ export function InventoryBatchPage() {
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </div>
-                        )}
+                        ) : null}
                       </td>
                     </tr>
                   ))}

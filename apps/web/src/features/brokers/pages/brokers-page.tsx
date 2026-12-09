@@ -14,6 +14,7 @@ import { useBrokers, useCreateBroker, useUpdateBroker, useDeleteBroker } from '.
 import { safeParse } from 'valibot'
 import { CreateBrokerSchema } from '@jg-app/validators'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/providers/auth'
 
 type BrokerRow = {
   id: number
@@ -29,6 +30,8 @@ export function BrokersPage() {
   const createBroker = useCreateBroker()
   const updateBroker = useUpdateBroker()
   const deleteBroker = useDeleteBroker()
+  const { hasPermission } = useAuth()
+  const canDelete = hasPermission('invoices:manage')
 
   const brokers = brokersRes?.data ?? []
 
@@ -69,22 +72,26 @@ export function BrokersPage() {
           setIsOpen(true)
         },
       },
-      {
-        label: 'Delete',
-        icon: Trash2,
-        variant: 'destructive',
-        disabled: (item) => !item.isActive || deleteBroker.isPending,
-        onClick: (item) => {
-          if (!confirm(`Delete broker "${item.name}"? It will be kept as inactive for historical records.`)) {
-            return
-          }
-          deleteBroker.mutate(item.id, {
-            onError: (err: Error) => alert(err.message || 'Failed to delete broker'),
-          })
-        },
-      },
+      ...(canDelete
+        ? [
+            {
+              label: 'Delete',
+              icon: Trash2,
+              variant: 'destructive' as const,
+              disabled: (item: BrokerRow) => !item.isActive || deleteBroker.isPending,
+              onClick: (item: BrokerRow) => {
+                if (!confirm(`Delete broker "${item.name}"? It will be kept as inactive for historical records.`)) {
+                  return
+                }
+                deleteBroker.mutate(item.id, {
+                  onError: (err: Error) => alert(err.message || 'Failed to delete broker'),
+                })
+              },
+            },
+          ]
+        : []),
     ],
-    [deleteBroker],
+    [canDelete, deleteBroker],
   )
 
   const columns: ColumnDef<BrokerRow>[] = useMemo(

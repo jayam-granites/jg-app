@@ -20,9 +20,14 @@ export type AuthEnvironment = {
 }
 
 type AuthorizedContext = Context<AuthEnvironment>
+type PermissionGrant = Permission | readonly Permission[]
 
 const unauthorized = (c: AuthorizedContext) =>
   c.json({ error: { code: 'UNAUTHORIZED', message: 'Authentication required' } }, 401)
+
+function asPermissions(grant: PermissionGrant): readonly Permission[] {
+  return Array.isArray(grant) ? grant : [grant as Permission]
+}
 
 function authorize(c: AuthorizedContext, permissions: readonly Permission[]) {
   const user = c.get('user') as AuthenticatedUser | undefined
@@ -36,9 +41,15 @@ function authorize(c: AuthorizedContext, permissions: readonly Permission[]) {
   return null
 }
 
-export const requirePermission = (...permissions: Permission[]) =>
+/**
+ * Allows the request when the user has at least one of the supplied
+ * permissions. Passing an array is useful for endpoints shared by two areas
+ * (for example stock is readable with either `catalog:read` or
+ * `accounting:read`).
+ */
+export const requirePermission = (...permissions: PermissionGrant[]) =>
   createMiddleware<AuthEnvironment>(async (c, next) => {
-    const denied = authorize(c, permissions)
+    const denied = authorize(c, permissions.flatMap(asPermissions))
     if (denied) return denied
     await next()
   })
@@ -53,13 +64,15 @@ export const requireRole = (...roles: AppRole[]) =>
     await next()
   })
 
-type MethodPermissions = Partial<Record<'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', Permission>>
+type MethodPermissions = Partial<
+  Record<'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', PermissionGrant>
+>
 
 export const requireRoutePermissions = (grant: MethodPermissions) =>
   createMiddleware<AuthEnvironment>(async (c, next) => {
     const permission = grant[c.req.method as keyof MethodPermissions]
     if (!permission) return next()
-    const denied = authorize(c, [permission])
+    const denied = authorize(c, asPermissions(permission))
     if (denied) return denied
     await next()
   })
@@ -75,17 +88,24 @@ const SENSITIVE_FIELDS = new Set([
   'vendorCost',
   'unitCost',
   'cost',
+  'totalCost',
   'margin',
   'marginPercentage',
   'profit',
   'profitPercentage',
+  'grossProfit',
+  'netProfit',
+  'cogs',
   'stockValue',
-  // Account balances are finance controls; invoice balanceAmount is intentional billing data.
+  // Account ledger and balance data.
   'balance',
+  'balanceAfter',
   'currentBalance',
   'openingBalance',
   'availableBalance',
   'accountBalance',
+  'ledger',
+  'ledgerBalance',
 ])
 
 export function stripSensitiveFields(value: unknown): unknown {
@@ -100,11 +120,16 @@ export function stripSensitiveFields(value: unknown): unknown {
   return value
 }
 
+/**
+ * Sale users never receive cost, margin, profit or ledger fields. This is a
+ * defence-in-depth layer on top of route permissions: some shared endpoints
+ * (such as stock and invoice views) are intentionally readable by everyone.
+ */
 export const redactCostFields = createMiddleware<AuthEnvironment>(async (c, next) => {
   await next()
 
   const user = c.get('user') as AuthenticatedUser | undefined
-  if (!user || hasPermission(user.role, 'cost_control:read')) return
+  if (!user || hasPermission(user.role, 'accounting:read')) return
 
   const response = c.res
   if (!response || response.status < 200 || response.status >= 300) return

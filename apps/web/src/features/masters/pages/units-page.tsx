@@ -14,6 +14,7 @@ import { useUnits, useCreateUnit, useUpdateUnit } from '../hooks/use-masters'
 import { safeParse } from 'valibot'
 import { CreateUnitSchema } from '@jg-app/validators'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/providers/auth'
 
 type UnitRow = {
   id: number
@@ -26,6 +27,8 @@ export function UnitsPage() {
   const { data: unitsRes, isLoading } = useUnits()
   const createUnit = useCreateUnit()
   const updateUnit = useUpdateUnit()
+  const { hasPermission } = useAuth()
+  const canWrite = hasPermission('catalog:write')
 
   const units = unitsRes?.data ?? []
 
@@ -156,16 +159,18 @@ export function UnitsPage() {
       title="Units"
       description="Manage units of measurement for products and inventory"
       action={
-        <Button onClick={() => setIsOpen(true)} className="rounded-lg shadow-xs">
-          <Plus className="mr-2 size-4" /> Create Unit
-        </Button>
+        canWrite ? (
+          <Button onClick={() => setIsOpen(true)} className="rounded-lg shadow-xs">
+            <Plus className="mr-2 size-4" /> Create Unit
+          </Button>
+        ) : undefined
       }
     >
       <DataTable
         columns={columns}
         data={tableData}
         searchKey={{ id: 'name', placeholder: 'Search units...' }}
-        rowActions={rowActions}
+        rowActions={canWrite ? rowActions : undefined}
         isLoading={isLoading}
         emptyState={{
           title: 'No units found',

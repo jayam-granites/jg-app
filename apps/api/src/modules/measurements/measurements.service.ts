@@ -1,7 +1,8 @@
 import { Prisma } from '@prisma/client'
 import { capitalizeName } from '@jg-app/shared'
 import { measurementsRepository } from './measurements.repository'
-import { ConflictError } from '#/lib/errors'
+import { ConflictError, NotFoundError } from '#/lib/errors'
+import { assertRecordAccess, ownerFilter, type ScopedUser } from '#/lib/ownership'
 
 const MAX_CREATE_ATTEMPTS = 5
 
@@ -12,15 +13,21 @@ function normalizeText(value?: string | null): string | null {
 }
 
 export const measurementsService = {
-  async getAll() {
-    return measurementsRepository.findAll()
+  async getAll(user: ScopedUser) {
+    return measurementsRepository.findAll(ownerFilter(user).createdById)
   },
 
-  async getById(id: number) {
-    return measurementsRepository.findById(id)
+  async getById(id: number, user: ScopedUser) {
+    const measurement = await measurementsRepository.findById(id)
+    if (!measurement) throw new NotFoundError('Measurement')
+    assertRecordAccess(measurement, user, 'measurements')
+    return measurement
   },
 
-  async create(data: { name?: string; phone?: string; address?: string; notes?: string }) {
+  async create(
+    data: { name?: string; phone?: string; address?: string; notes?: string },
+    user: ScopedUser,
+  ) {
     const payload = {
       name: capitalizeName(normalizeText(data.name) ?? ''),
       phone: normalizeText(data.phone),
@@ -30,7 +37,7 @@ export const measurementsService = {
 
     for (let attempt = 1; attempt <= MAX_CREATE_ATTEMPTS; attempt++) {
       try {
-        return await measurementsRepository.createWithGeneratedNumber(payload)
+        return await measurementsRepository.createWithGeneratedNumber(payload, user.id)
       } catch (err) {
         const isUniqueViolation =
           err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
@@ -48,7 +55,10 @@ export const measurementsService = {
   async update(
     id: number,
     data: { name?: string; phone?: string; address?: string; notes?: string; isActive?: boolean },
+    user: ScopedUser,
   ) {
+    await this.getById(id, user)
+
     const payload: {
       name?: string
       phone?: string | null
@@ -66,7 +76,8 @@ export const measurementsService = {
     return measurementsRepository.update(id, payload)
   },
 
-  async delete(id: number) {
+  async delete(id: number, user: ScopedUser) {
+    await this.getById(id, user)
     return measurementsRepository.delete(id)
   },
 }

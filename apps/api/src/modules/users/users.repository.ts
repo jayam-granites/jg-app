@@ -1,5 +1,5 @@
 import { prisma } from '#/lib/prisma'
-import type { AppRole, User } from '@jg-app/shared'
+import { normalizeRole, type AppRole, type User } from '@jg-app/shared'
 import { auth } from '#/lib/auth'
 
 export const userRepository = {
@@ -18,7 +18,7 @@ export const userRepository = {
     })
     return users.map((user) => ({
       ...user,
-      role: user.role as AppRole,
+      role: normalizeRole(user.role) ?? 'sale',
       isSuspended: user.isSuspended,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
@@ -41,7 +41,7 @@ export const userRepository = {
     if (!user) return null
     return {
       ...user,
-      role: user.role as AppRole,
+      role: normalizeRole(user.role) ?? 'sale',
       isSuspended: user.isSuspended,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
@@ -81,7 +81,7 @@ export const userRepository = {
       id: user.id,
       name: user.name,
       email: user.email,
-      role: user.role as AppRole,
+      role: normalizeRole(user.role) ?? 'sale',
       isSuspended: user.isSuspended,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),

@@ -3,7 +3,7 @@ import type { InferOutput } from 'valibot'
 import { CreateTaskSchema, UpdateTaskSchema } from '@jg-app/validators'
 import { prisma } from '#/lib/prisma'
 
-type CreateTaskData = InferOutput<typeof CreateTaskSchema>
+type CreateTaskData = InferOutput<typeof CreateTaskSchema> & { createdById?: string }
 type UpdateTaskData = InferOutput<typeof UpdateTaskSchema>
 
 const relationIncludes = {
@@ -16,9 +16,9 @@ const relationIncludes = {
 }
 
 export const tasksRepository = {
-  async findAll() {
+  async findAll(createdById?: string) {
     return prisma.task.findMany({
-      where: { isActive: true },
+      where: { isActive: true, ...(createdById ? { createdById } : {}) },
       include: relationIncludes,
       orderBy: [{ dueDate: 'asc' }, { priority: 'desc' }],
     })

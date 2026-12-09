@@ -49,7 +49,7 @@ function formatAttributes(attrs: any[]): string {
 export function ProductsPage() {
   const navigate = useNavigate()
   const { hasPermission } = useAuth()
-  const canWrite = hasPermission('catalog:write') && hasPermission('cost_control:write')
+  const canWrite = hasPermission('catalog:write')
   const [importOpen, setImportOpen] = useState(false)
   const { data: productsRes, isLoading } = useProducts()
   const { data: stockSummaryRes } = useProductStockSummary()

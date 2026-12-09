@@ -37,9 +37,9 @@ function round2(value: number) {
 export function ViewInvoicePage() {
   const { id } = useParams({ from: '/invoices/$id' })
   const navigate = useNavigate()
-  const { hasPermission, user } = useAuth()
-  const canViewInsights = hasPermission('reports:read')
-  const canEditInvoice = user?.role === 'admin' || user?.role === 'superadmin'
+  const { hasPermission } = useAuth()
+  const canViewInsights = hasPermission('accounting:read')
+  const canEditInvoice = hasPermission('invoices:manage')
   const { data: res, isLoading } = useInvoice(Number(id))
   const { data: statusOptionsRes } = useLookupOptions(LOOKUP_GROUPS.INVOICE_STATUS)
   const deletePayment = useDeleteInvoicePayment()

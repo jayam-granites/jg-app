@@ -1,7 +1,14 @@
 import { invoicesRepository } from './invoices.repository'
 import { brokersRepository } from '../brokers/brokers.repository'
+import { customersRepository } from '../customers/customers.repository'
 import { settingsService } from '../settings/settings.service'
 import { ForbiddenError, NotFoundError, ValidationError } from '#/lib/errors'
+import {
+  assertRecordAccess,
+  isRecordScoped,
+  ownerFilter,
+  type ScopedUser,
+} from '#/lib/ownership'
 import { type InvoiceNumberScope, roundInvoiceSqft } from '@jg-app/shared'
 
 type InvoiceItemInput = {
@@ -45,6 +52,17 @@ const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
 function resolveInvoiceType(data: { invoiceType?: string; isGst?: boolean }): InvoiceNumberScope {
   if (data.invoiceType === 'normal' || data.invoiceType === 'gst') return data.invoiceType
   return data.isGst ? 'gst' : 'normal'
+}
+
+/**
+ * Sale users may only bill customers they own. Admin and Super admin are not
+ * scoped, so the lookup is skipped for them.
+ */
+async function assertCustomerAccess(customerId: number, user: ScopedUser) {
+  if (!isRecordScoped(user.role)) return
+  const customer = await customersRepository.findById(customerId)
+  if (!customer) throw new NotFoundError('Customer')
+  assertRecordAccess(customer, user, 'customers')
 }
 
 function calculateTotals(data: {
@@ -106,17 +124,18 @@ function calculateTotals(data: {
 }
 
 export const invoicesService = {
-  async getAll(type?: InvoiceNumberScope) {
-    return invoicesRepository.findAll(type)
+  async getAll(type: InvoiceNumberScope | undefined, user: ScopedUser) {
+    return invoicesRepository.findAll(type, ownerFilter(user).createdById)
   },
 
   getNumberingSettings() {
     return settingsService.getInvoiceNumbering()
   },
 
-  async getById(id: number) {
+  async getById(id: number, user: ScopedUser) {
     const invoice = await invoicesRepository.findById(id)
     if (!invoice) throw new NotFoundError('Invoice')
+    assertRecordAccess(invoice, user, 'invoices')
     return invoice
   },
 
@@ -139,10 +158,11 @@ export const invoicesService = {
     remarks?: string
     transport?: TransportInput
     items: InvoiceItemInput[]
-  }) {
+  }, user: ScopedUser) {
     if (!data.items || data.items.length === 0) {
       throw new ValidationError('At least one item is required')
     }
+    await assertCustomerAccess(data.customerId, user)
 
     const invoiceType = resolveInvoiceType(data)
     const gstNumber = data.gstNumber?.trim().toUpperCase() || null
@@ -164,6 +184,7 @@ export const invoicesService = {
 
     const invoiceData = {
       customerId: data.customerId,
+      createdById: user.id,
       invoiceDate,
       dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
       invoiceType,
@@ -230,7 +251,7 @@ export const invoicesService = {
         // ignore
       }
     }
-    return await this.getById(invoice.id)
+    return await this.getById(invoice.id, user)
   },
 
   /**
@@ -273,6 +294,7 @@ export const invoicesService = {
       transport?: TransportInput | null
       items?: InvoiceItemInput[]
     },
+    user: ScopedUser,
   ) {
     if (
       data.items !== undefined ||
@@ -283,7 +305,7 @@ export const invoicesService = {
       throw new ForbiddenError('Editing saved invoice details requires admin access')
     }
 
-    const invoice = await this.getById(id)
+    const invoice = await this.getById(id, user)
     if (invoice.status === 'CANCELLED') {
       throw new ValidationError('Cancelled invoices cannot be edited')
     }
@@ -337,8 +359,9 @@ export const invoicesService = {
       transport?: TransportInput | null
       items?: InvoiceItemInput[]
     },
+    user: ScopedUser,
   ) {
-    const invoice = await this.getById(id)
+    const invoice = await this.getById(id, user)
     if (invoice.status === 'CANCELLED') {
       throw new ValidationError('Cancelled invoices cannot be edited')
     }
@@ -367,7 +390,10 @@ export const invoicesService = {
       if (data[field] !== undefined) dbData[field] = data[field]
     }
 
-    if (data.customerId !== undefined) dbData.customerId = data.customerId
+    if (data.customerId !== undefined) {
+      await assertCustomerAccess(data.customerId, user)
+      dbData.customerId = data.customerId
+    }
     if (data.invoiceDate) dbData.invoiceDate = new Date(data.invoiceDate)
     if (data.dueDate) dbData.dueDate = new Date(data.dueDate)
 
@@ -551,8 +577,8 @@ export const invoicesService = {
     return invoicesRepository.update(id, dbData)
   },
 
-  async cancel(id: number) {
-    const invoice = await this.getById(id)
+  async cancel(id: number, user: ScopedUser) {
+    const invoice = await this.getById(id, user)
     if (invoice.status === 'CANCELLED') return invoice
 
     for (const payment of invoice.payments) {
@@ -581,8 +607,9 @@ export const invoicesService = {
       paymentDate?: string
       remarks?: string
     },
+    user: ScopedUser,
   ) {
-    const invoice = await this.getById(invoiceId)
+    const invoice = await this.getById(invoiceId, user)
     if (invoice.status === 'CANCELLED') {
       throw new ValidationError('Cannot record a payment on a cancelled invoice')
     }
@@ -632,11 +659,11 @@ export const invoicesService = {
       }
     }
 
-    return await this.getById(invoiceId)
+    return await this.getById(invoiceId, user)
   },
 
-  async deletePayment(invoiceId: number, paymentId: number) {
-    const invoice = await this.getById(invoiceId)
+  async deletePayment(invoiceId: number, paymentId: number, user: ScopedUser) {
+    const invoice = await this.getById(invoiceId, user)
     const payment = invoice.payments.find((item) => item.id === paymentId)
     if (!payment) throw new NotFoundError('Invoice payment')
 
@@ -692,8 +719,9 @@ export const invoicesService = {
       commissionAmount: number
       remarks?: string
     },
+    user: ScopedUser,
   ) {
-    await this.getById(invoiceId)
+    await this.getById(invoiceId, user)
     const broker = await brokersRepository.findById(data.brokerId)
     if (!broker) throw new ValidationError('Broker not found')
     if (!Number.isFinite(data.commissionAmount) || data.commissionAmount < 0) {
@@ -708,15 +736,15 @@ export const invoicesService = {
     })
   },
 
-  async deleteCommission(invoiceId: number, commissionId: number) {
-    await this.getById(invoiceId)
+  async deleteCommission(invoiceId: number, commissionId: number, user: ScopedUser) {
+    await this.getById(invoiceId, user)
     const result = await invoicesRepository.deleteCommission(invoiceId, commissionId)
     if (result.count === 0) throw new NotFoundError('Invoice commission')
     return { success: true }
   },
 
-  async delete(id: number) {
-    await this.getById(id)
+  async delete(id: number, user: ScopedUser) {
+    await this.getById(id, user)
     await invoicesRepository.delete(id)
   },
 }

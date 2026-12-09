@@ -2,6 +2,7 @@ import type { InferOutput } from 'valibot'
 import { CreateTaskSchema, UpdateTaskSchema } from '@jg-app/validators'
 import { NotFoundError, ValidationError } from '#/lib/errors'
 import { prisma } from '#/lib/prisma'
+import { assertRecordAccess, isRecordScoped, ownerFilter, type ScopedUser } from '#/lib/ownership'
 import { enquiriesRepository } from '../enquiries/enquiries.repository'
 import { tasksRepository } from './tasks.repository'
 
@@ -24,7 +25,7 @@ async function checkRelation(
   if (!related) throw new NotFoundError(resource)
 }
 
-async function validateRelations(data: RelationIds) {
+async function validateRelations(data: RelationIds, user: ScopedUser) {
   await Promise.all([
     checkRelation(data.enquiryId, 'Customer enquiry', (id) =>
       prisma.customerEnquiry.findUnique({ where: { id }, select: { id: true } }),
@@ -45,27 +46,53 @@ async function validateRelations(data: RelationIds) {
       prisma.transportProvider.findUnique({ where: { id }, select: { id: true } }),
     ),
   ])
+
+  if (!isRecordScoped(user.role)) return
+
+  // A sale user may only link their own customers and enquiries. Shared
+  // directories (resources, suppliers, brokers, transport) stay open.
+  if (data.customerId != null) {
+    const customer = await prisma.customer.findUnique({
+      where: { id: data.customerId },
+      select: { createdById: true },
+    })
+    if (!customer) throw new NotFoundError('Customer')
+    assertRecordAccess(customer, user, 'customers')
+  }
+  if (data.enquiryId != null) {
+    const enquiry = await prisma.customerEnquiry.findUnique({
+      where: { id: data.enquiryId },
+      select: { createdById: true },
+    })
+    if (!enquiry) throw new NotFoundError('Customer enquiry')
+    assertRecordAccess(enquiry, user, 'customer enquiries')
+  }
 }
 
 export const tasksService = {
-  getAll() {
-    return tasksRepository.findAll()
+  getAll(user: ScopedUser) {
+    return tasksRepository.findAll(ownerFilter(user).createdById)
   },
 
-  async getById(id: number) {
+  async getById(id: number, user: ScopedUser) {
     const task = await tasksRepository.findById(id)
     if (!task) throw new NotFoundError('Task')
+    assertRecordAccess(task, user, 'tasks')
     return task
   },
 
-  async create(data: InferOutput<typeof CreateTaskSchema>) {
-    await validateRelations(data)
-    return tasksRepository.create(data)
+  async create(data: InferOutput<typeof CreateTaskSchema>, user: ScopedUser) {
+    await validateRelations(data, user)
+    return tasksRepository.create({ ...data, createdById: user.id })
   },
 
-  async update(id: number, data: InferOutput<typeof UpdateTaskSchema>) {
-    await this.getById(id)
-    await validateRelations(data)
+  async update(
+    id: number,
+    data: InferOutput<typeof UpdateTaskSchema>,
+    user: ScopedUser,
+  ) {
+    await this.getById(id, user)
+    await validateRelations(data, user)
 
     return prisma.$transaction(async (tx) => {
       const current = await tx.task.findUnique({
@@ -84,12 +111,12 @@ export const tasksService = {
     })
   },
 
-  async archive(id: number) {
-    await this.update(id, { isActive: false })
+  async archive(id: number, user: ScopedUser) {
+    await this.update(id, { isActive: false }, user)
   },
 
-  async addNote(id: number, notes: string) {
-    const task = await this.getById(id)
+  async addNote(id: number, notes: string, user: ScopedUser) {
+    const task = await this.getById(id, user)
     if (!task.isActive) {
       throw new ValidationError('Cannot add a follow-up note to an archived task')
     }

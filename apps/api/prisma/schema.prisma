@@ -13,7 +13,7 @@ model User {
   name          String
   emailVerified Boolean       @default(false)
   image         String?
-  role          String        @default("sales")
+  role          String        @default("sale")
   isSuspended   Boolean       @default(false)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -281,12 +281,16 @@ model Measurement {
 
   isActive Boolean @default(true) @map("is_active")
 
+  /// Owner of the measurement. Sale users only see their own records.
+  createdById String? @map("created_by_id")
+
   createdAt DateTime @default(now()) @map("created_at")
 
   updatedAt DateTime @updatedAt @map("updated_at")
 
   slabs Slab[]
 
+  @@index([createdById])
   @@map("measurements")
 }
 
@@ -1024,6 +1028,9 @@ model Customer {
 
   isActive Boolean @default(true) @map("is_active")
 
+  /// Owner of the customer. Sale users only see and edit their own records.
+  createdById String? @map("created_by_id")
+
   createdAt DateTime @default(now()) @map("created_at")
 
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1032,6 +1039,7 @@ model Customer {
 
   tasks Task[]
 
+  @@index([createdById])
   @@map("customers")
 }
 
@@ -1101,6 +1109,9 @@ model Invoice {
 
   isActive Boolean @default(true) @map("is_active")
 
+  /// Owner of the invoice. Sale users only see and edit their own records.
+  createdById String? @map("created_by_id")
+
   createdAt DateTime @default(now()) @map("created_at")
 
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -1123,6 +1134,7 @@ model Invoice {
 
   @@index([customerId])
   @@index([invoiceType])
+  @@index([createdById])
   @@index([invoiceDate, isActive, status])
   @@map("invoices")
 }
@@ -1542,10 +1554,13 @@ model CustomerEnquiry {
   followUpCount     Int           @default(0) @map("follow_up_count")
   closeReason       String?       @map("close_reason")
   isActive          Boolean       @default(true) @map("is_active")
+  /// Owner of the enquiry. Sale users only see and edit their own records.
+  createdById       String?       @map("created_by_id")
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
   tasks             Task[]
 
+  @@index([createdById])
   @@index([mobile])
   @@index([status])
   @@map("customer_enquiries")
@@ -1566,6 +1581,8 @@ model Task {
   brokerId    Int?               @map("broker_id")
   transportId Int?               @map("transport_id")
   isActive    Boolean            @default(true) @map("is_active")
+  /// Owner of the task. Sale users only see and edit their own records.
+  createdById String?            @map("created_by_id")
   createdAt   DateTime           @default(now()) @map("created_at")
   updatedAt   DateTime           @updatedAt @map("updated_at")
   enquiry     CustomerEnquiry?   @relation(fields: [enquiryId], references: [id], onDelete: SetNull)
@@ -1577,6 +1594,7 @@ model Task {
 
   @@index([dueDate])
   @@index([status])
+  @@index([createdById])
   @@index([enquiryId])
   @@index([resourceId])
   @@index([customerId])

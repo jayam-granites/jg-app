@@ -55,7 +55,8 @@ export function InventoryListPage() {
   const navigate = useNavigate()
   const { data: inventoryRes, isLoading } = useInventory()
   const { hasPermission } = useAuth()
-  const canViewCosts = hasPermission('cost_control:read')
+  const canViewCosts = hasPermission('accounting:read')
+  const canManage = hasPermission('accounting:write')
   const batches = inventoryRes?.data ?? []
 
   const tableData: InventoryRow[] = useMemo(() => {
@@ -211,16 +212,20 @@ export function InventoryListPage() {
       description="View and manage inventory batches"
       action={
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => navigate({ to: '/inventory/valuation' })}
-            className="rounded-lg shadow-xs"
-          >
-            <BarChart3 className="mr-2 size-4" /> Stock Valuation
-          </Button>
-          <Button onClick={() => navigate({ to: '/inventory/create' })} className="rounded-lg shadow-xs">
-            <Plus className="mr-2 size-4" /> New Inventory
-          </Button>
+          {canViewCosts && (
+            <Button
+              variant="outline"
+              onClick={() => navigate({ to: '/inventory/valuation' })}
+              className="rounded-lg shadow-xs"
+            >
+              <BarChart3 className="mr-2 size-4" /> Stock Valuation
+            </Button>
+          )}
+          {canManage && (
+            <Button onClick={() => navigate({ to: '/inventory/create' })} className="rounded-lg shadow-xs">
+              <Plus className="mr-2 size-4" /> New Inventory
+            </Button>
+          )}
         </div>
       }
     >

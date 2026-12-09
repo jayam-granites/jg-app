@@ -14,6 +14,7 @@ import { useTransportProviders, useCreateTransport, useUpdateTransport, useDelet
 import { safeParse } from 'valibot'
 import { CreateTransportSchema } from '@jg-app/validators'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/providers/auth'
 
 type TransportRow = {
   id: number
@@ -29,6 +30,8 @@ export function TransportPage() {
   const createTransport = useCreateTransport()
   const updateTransport = useUpdateTransport()
   const deleteTransport = useDeleteTransport()
+  const { hasPermission } = useAuth()
+  const canDelete = hasPermission('invoices:manage')
 
   const providers = transportRes?.data ?? []
 
@@ -69,22 +72,26 @@ export function TransportPage() {
           setIsOpen(true)
         },
       },
-      {
-        label: 'Delete',
-        icon: Trash2,
-        variant: 'destructive',
-        disabled: (item) => !item.isActive || deleteTransport.isPending,
-        onClick: (item) => {
-          if (!confirm(`Delete transport provider "${item.name}"? It will be kept as inactive for historical records.`)) {
-            return
-          }
-          deleteTransport.mutate(item.id, {
-            onError: (err: Error) => alert(err.message || 'Failed to delete transport provider'),
-          })
-        },
-      },
+      ...(canDelete
+        ? [
+            {
+              label: 'Delete',
+              icon: Trash2,
+              variant: 'destructive' as const,
+              disabled: (item: TransportRow) => !item.isActive || deleteTransport.isPending,
+              onClick: (item: TransportRow) => {
+                if (!confirm(`Delete transport provider "${item.name}"? It will be kept as inactive for historical records.`)) {
+                  return
+                }
+                deleteTransport.mutate(item.id, {
+                  onError: (err: Error) => alert(err.message || 'Failed to delete transport provider'),
+                })
+              },
+            },
+          ]
+        : []),
     ],
-    [deleteTransport],
+    [canDelete, deleteTransport],
   )
 
   const columns: ColumnDef<TransportRow>[] = useMemo(

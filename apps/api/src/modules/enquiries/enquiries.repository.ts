@@ -6,7 +6,9 @@ import {
 } from '@jg-app/validators'
 import { prisma } from '#/lib/prisma'
 
-export type CreateEnquiryData = InferOutput<typeof CreateCustomerEnquirySchema>
+export type CreateEnquiryData = InferOutput<typeof CreateCustomerEnquirySchema> & {
+  createdById?: string
+}
 export type UpdateEnquiryData = Omit<
   InferOutput<typeof UpdateCustomerEnquirySchema>,
   'followUpDueDate'
@@ -16,8 +18,9 @@ export type UpdateEnquiryData = Omit<
 }
 
 export const enquiriesRepository = {
-  async findAll() {
+  async findAll(createdById?: string) {
     const enquiries = await prisma.customerEnquiry.findMany({
+      where: createdById ? { createdById } : undefined,
       orderBy: { createdAt: 'desc' },
       include: {
         _count: { select: { tasks: true } },

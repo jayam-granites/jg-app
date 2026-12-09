@@ -4,34 +4,55 @@ type RoutePermission = {
   prefix: string
   permissions: readonly Permission[]
   exact?: boolean
+  /** Optional pattern for pages that need stricter access than their prefix. */
+  pattern?: RegExp
 }
 
+/**
+ * Central route → permission map. The router guard in `__root.tsx` uses this to
+ * reject deep links, and the sidebar mirrors the same permission for each entry
+ * so hidden pages cannot be reached by typing a URL.
+ */
 export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
-  { prefix: '/', permissions: ['reports:read'], exact: true },
-  { prefix: '/enquiries', permissions: ['enquiries:read'] },
-  { prefix: '/tasks', permissions: ['enquiries:read'] },
-  { prefix: '/crm', permissions: ['enquiries:read'] },
-  { prefix: '/resources', permissions: ['enquiries:read'] },
-  { prefix: '/measurements', permissions: ['billing:read'] },
-  { prefix: '/invoices', permissions: ['billing:read'] },
-  { prefix: '/customers', permissions: ['billing:read'] },
-  { prefix: '/qr-codes', permissions: ['billing:read'] },
-  { prefix: '/reports', permissions: ['reports:read'] },
-  { prefix: '/brokers', permissions: ['billing:read'] },
-  { prefix: '/transport', permissions: ['billing:read'] },
+  { prefix: '/', permissions: ['dashboard:read'], exact: true },
+  { prefix: '/enquiries', permissions: ['orders:read'] },
+  { prefix: '/tasks', permissions: ['orders:read'] },
+  { prefix: '/crm', permissions: ['orders:read'] },
+  { prefix: '/resources', permissions: ['orders:read'] },
+  { prefix: '/measurements', permissions: ['invoices:read'] },
+  { prefix: '/invoices', permissions: ['invoices:read'] },
+  { prefix: '/customers', permissions: ['customers:read'] },
+  { prefix: '/qr-codes', permissions: ['invoices:read'] },
+  { prefix: '/reports', permissions: ['accounting:read'] },
+  { prefix: '/brokers', permissions: ['invoices:read'] },
+  { prefix: '/transport', permissions: ['invoices:read'] },
+  // Write-only catalog pages must not be reachable with read-only catalog access.
+  { prefix: '/products/create', permissions: ['catalog:write'], exact: true },
+  {
+    prefix: '/products',
+    permissions: ['catalog:write'],
+    pattern: /^\/products\/[^/]+\/edit$/,
+  },
   { prefix: '/products', permissions: ['catalog:read'] },
   { prefix: '/categories', permissions: ['catalog:read'] },
   { prefix: '/attributes', permissions: ['catalog:read'] },
   { prefix: '/units', permissions: ['catalog:read'] },
-  { prefix: '/price-search', permissions: ['cost_control:read'] },
-  { prefix: '/inventory', permissions: ['cost_control:read'] },
-  { prefix: '/purchase', permissions: ['cost_control:read'] },
-  { prefix: '/suppliers', permissions: ['cost_control:read'] },
-  { prefix: '/expenses', permissions: ['cost_control:read'] },
-  { prefix: '/expense-schedules', permissions: ['cost_control:read'] },
-  { prefix: '/accounts', permissions: ['cost_control:read'] },
+  // Price search only exposes selling prices; cost columns are hidden for
+  // users without accounting access. It is a catalog read, not accounting.
+  { prefix: '/price-search', permissions: ['catalog:read'] },
+  // Valuation aggregates purchase cost; it must be checked before the plain
+  // stock list because prefix matching uses the first matching route.
+  { prefix: '/inventory/valuation', permissions: ['accounting:read'] },
+  // Creating stock mutates accounting data even though the list is catalog-readable.
+  { prefix: '/inventory/create', permissions: ['accounting:write'], exact: true },
+  { prefix: '/inventory', permissions: ['catalog:read'] },
+  { prefix: '/purchase', permissions: ['accounting:read'] },
+  { prefix: '/suppliers', permissions: ['accounting:read'] },
+  { prefix: '/expenses', permissions: ['accounting:read'] },
+  { prefix: '/expense-schedules', permissions: ['accounting:read'] },
+  { prefix: '/accounts', permissions: ['accounting:read'] },
   { prefix: '/users', permissions: ['users:manage'] },
-  { prefix: '/settings', permissions: ['system:manage'] },
+  { prefix: '/settings', permissions: ['settings:manage'] },
   { prefix: '/profile', permissions: [] },
   { prefix: '/forbidden', permissions: [] },
 ]
@@ -40,11 +61,12 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
 export function permissionsForPath(pathname: string): readonly Permission[] | null {
   const path = pathname.replace(/\/+$/, '') || '/'
 
-  const match = ROUTE_PERMISSIONS.find((route) =>
-    route.exact
+  const match = ROUTE_PERMISSIONS.find((route) => {
+    if (route.pattern) return route.pattern.test(path)
+    return route.exact
       ? path === route.prefix
-      : path === route.prefix || path.startsWith(`${route.prefix}/`),
-  )
+      : path === route.prefix || path.startsWith(`${route.prefix}/`)
+  })
 
   return match?.permissions ?? null
 }

@@ -28,6 +28,7 @@ import { LOOKUP_GROUPS, uniqueAttributeCode } from '@jg-app/shared'
 import { safeParse } from 'valibot'
 import { CreateAttributeSchema, CreateCategorySchema, type CategoryAttributeInput } from '@jg-app/validators'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/providers/auth'
 
 type CategoryRow = {
   id: number
@@ -44,6 +45,8 @@ export function CategoriesPage() {
   const createCategory = useCreateCategory()
   const updateCategory = useUpdateCategory()
   const { data: typeOptionsRes } = useLookupOptions(LOOKUP_GROUPS.CATEGORY_TYPE)
+  const { hasPermission } = useAuth()
+  const canWrite = hasPermission('catalog:write')
 
   const categories = categoriesRes?.data ?? []
   const categoryTypeOptions = typeOptionsRes?.data?.[LOOKUP_GROUPS.CATEGORY_TYPE] ?? []
@@ -257,20 +260,21 @@ export function CategoriesPage() {
       {
         id: 'action',
         header: '',
-        cell: ({ row }) => (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8 rounded-md text-muted-foreground/60 hover:text-foreground"
-            onClick={() => handleEdit(row.original)}
-          >
-            <Pencil className="size-4" />
-          </Button>
-        ),
+        cell: ({ row }) =>
+          canWrite ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 rounded-md text-muted-foreground/60 hover:text-foreground"
+              onClick={() => handleEdit(row.original)}
+            >
+              <Pencil className="size-4" />
+            </Button>
+          ) : null,
         size: 56,
       },
     ],
-    [handleEdit, typeOptionMap],
+    [canWrite, handleEdit, typeOptionMap],
   )
 
   const filterableColumns: DataTableFilterableColumn<CategoryRow>[] = useMemo(
@@ -405,15 +409,17 @@ export function CategoriesPage() {
       title="Categories"
       description="Manage hierarchical categories for products, expenses, and services"
       action={
-        <Button
-          onClick={() => {
-            resetForm()
-            setIsOpen(true)
-          }}
-          className="rounded-lg shadow-xs"
-        >
-          <Plus className="mr-2 size-4" /> Add Category
-        </Button>
+        canWrite ? (
+          <Button
+            onClick={() => {
+              resetForm()
+              setIsOpen(true)
+            }}
+            className="rounded-lg shadow-xs"
+          >
+            <Plus className="mr-2 size-4" /> Add Category
+          </Button>
+        ) : undefined
       }
     >
       <DataTable

@@ -139,7 +139,7 @@ function IssuesCell({
 export function ProductImportDialog({ open, onOpenChange }: ProductImportDialogProps) {
   const queryClient = useQueryClient()
   const { hasPermission } = useAuth()
-  const canWrite = hasPermission('catalog:write') && hasPermission('cost_control:write')
+  const canWrite = hasPermission('catalog:write')
   const [file, setFile] = useState<File | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
   const [localError, setLocalError] = useState<string | null>(null)

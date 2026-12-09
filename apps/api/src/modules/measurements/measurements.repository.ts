@@ -27,8 +27,9 @@ async function generateNumberWith(client: Prisma.TransactionClient, now = new Da
 }
 
 export const measurementsRepository = {
-  async findAll() {
+  async findAll(createdById?: string) {
     return prisma.measurement.findMany({
+      where: createdById ? { createdById } : undefined,
       include: {
         slabs: {
           include: { product: { select: { id: true, name: true } } },
@@ -55,16 +56,21 @@ export const measurementsRepository = {
     return generateNumberWith(prisma)
   },
 
-  async createWithGeneratedNumber(data: {
-    name: string
-    phone?: string | null
-    address?: string | null
-    notes?: string | null
-  }) {
+  async createWithGeneratedNumber(
+    data: {
+      name: string
+      phone?: string | null
+      address?: string | null
+      notes?: string | null
+    },
+    createdById?: string,
+  ) {
     return prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${MEASUREMENT_NUMBER_LOCK_KEY}))`
       const measurementNumber = await generateNumberWith(tx)
-      return tx.measurement.create({ data: { measurementNumber, ...data } })
+      return tx.measurement.create({
+        data: { measurementNumber, ...data, ...(createdById ? { createdById } : {}) },
+      })
     })
   },
 

@@ -3,6 +3,7 @@ import { UpdateCustomerEnquirySchema } from '@jg-app/validators'
 import { env } from '#/config/env'
 import { NotFoundError, ValidationError } from '#/lib/errors'
 import { prisma } from '#/lib/prisma'
+import { assertRecordAccess, ownerFilter, type ScopedUser } from '#/lib/ownership'
 import { tomorrowAtLocalTime } from '#/lib/timezone'
 import { tasksRepository } from '../tasks/tasks.repository'
 import { enquiriesRepository, type CreateEnquiryData } from './enquiries.repository'
@@ -43,17 +44,18 @@ function escapeHtml(value: string): string {
 }
 
 export const enquiriesService = {
-  getAll() {
-    return enquiriesRepository.findAll()
+  getAll(user: ScopedUser) {
+    return enquiriesRepository.findAll(ownerFilter(user).createdById)
   },
 
-  async getById(id: number) {
+  async getById(id: number, user: ScopedUser) {
     const enquiry = await enquiriesRepository.findById(id)
     if (!enquiry) throw new NotFoundError('Customer enquiry')
+    assertRecordAccess(enquiry, user, 'customer enquiries')
     return enquiry
   },
 
-  async create(data: CreateEnquiryData) {
+  async create(data: CreateEnquiryData, user: ScopedUser) {
     let dueDate: Date
     try {
       dueDate = tomorrowAtLocalTime(env.expenseScheduleTimeZone)
@@ -62,7 +64,10 @@ export const enquiriesService = {
     }
 
     return prisma.$transaction(async (tx) => {
-      const enquiry = await enquiriesRepository.create(data, tx)
+      const enquiry = await enquiriesRepository.create(
+        { ...data, createdById: user.id },
+        tx,
+      )
       await tasksRepository.create(
         {
           title: `Follow up: ${enquiry.customerName}`,
@@ -70,6 +75,7 @@ export const enquiriesService = {
           status: 'PENDING',
           priority: 'MEDIUM',
           enquiryId: enquiry.id,
+          createdById: user.id,
         },
         tx,
       )
@@ -77,8 +83,8 @@ export const enquiriesService = {
     })
   },
 
-  async update(id: number, data: UpdateEnquiryInput) {
-    const enquiry = await this.getById(id)
+  async update(id: number, data: UpdateEnquiryInput, user: ScopedUser) {
+    const enquiry = await this.getById(id, user)
 
     if (data.status && isClosedStatus(data.status)) {
       const closeReason = typeof data.closeReason === 'string' ? data.closeReason.trim() : ''
@@ -107,8 +113,8 @@ export const enquiriesService = {
     })
   },
 
-  async logFollowUp(id: number, notes?: string) {
-    const enquiry = await this.getById(id)
+  async logFollowUp(id: number, notes: string | undefined, user: ScopedUser) {
+    const enquiry = await this.getById(id, user)
     if (isClosedStatus(enquiry.status)) {
       throw new ValidationError('Cannot log a follow-up on a closed enquiry')
     }
@@ -131,7 +137,7 @@ export const enquiriesService = {
     })
   },
 
-  async archive(id: number) {
-    await this.update(id, { isActive: false })
+  async archive(id: number, user: ScopedUser) {
+    await this.update(id, { isActive: false }, user)
   },
 }
