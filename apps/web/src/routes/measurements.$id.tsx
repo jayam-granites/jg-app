@@ -35,7 +35,6 @@ import { useConvertMeasurementToSale } from '@/features/measurements/hooks/use-c
 type SlabRow = {
   id: number | string
   productId: number
-  slabNumber: number
   width: number
   height: number
   area: number
@@ -61,32 +60,36 @@ const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
   onAreaChange?: (productId: number, totalArea: number) => void
 }>(function ProductSlabTable({ product, existingSlabs, onRemove, onAreaChange }, ref) {
   const [localSlabs, setLocalSlabs] = useState<SlabRow[]>([])
-  const [nextSlabNumber, setNextSlabNumber] = useState(1)
   const [slabToRemove, setSlabToRemove] = useState<SlabRow | null>(null)
 
   const loadedKey = useRef<string | null>(null)
+  const nextNewId = useRef(1)
   const widthInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const heightInputRefs = useRef<Record<string, HTMLInputElement | null>>({})
 
+  const newRow = useCallback((): SlabRow => ({
+    id: `__new__${nextNewId.current++}`,
+    productId: product.id,
+    width: 0,
+    height: 0,
+    area: 0,
+  }), [product.id])
+
   useEffect(() => {
     const key = existingSlabs.map((s) => `${s.id}`).join(',')
-    if (key !== loadedKey.current) {
-      loadedKey.current = key
-      if (existingSlabs.length > 0) {
-        const rows = [...existingSlabs]
-          .sort((a, b) => a.slabNumber - b.slabNumber)
-          .map((s) => ({ ...s }))
-        setLocalSlabs(rows)
-        const maxNum = rows.reduce((max, r) => Math.max(max, r.slabNumber), 0)
-        setNextSlabNumber(maxNum + 1)
-      } else {
-        setLocalSlabs([
-          { id: `__new__${nextSlabNumber}`, productId: product.id, slabNumber: nextSlabNumber, width: 0, height: 0, area: 0 },
-        ])
-        setNextSlabNumber((n) => n + 1)
-      }
+    if (key === loadedKey.current) return
+    loadedKey.current = key
+    if (existingSlabs.length > 0) {
+      // Newest slabs first, matching the order used while entering them.
+      setLocalSlabs(
+        [...existingSlabs]
+          .sort((a, b) => Number(b.id) - Number(a.id))
+          .map((s) => ({ ...s })),
+      )
+    } else {
+      setLocalSlabs([newRow()])
     }
-  }, [existingSlabs, product.id, nextSlabNumber])
+  }, [existingSlabs, newRow])
 
   const calcArea = useCallback((width: number, height: number) => {
     return width > 0 && height > 0 ? (width * height) / 144 : 0
@@ -115,34 +118,21 @@ const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
   }
 
   function addRow() {
-    const newId = `__new__${nextSlabNumber}`
-    setLocalSlabs((prev) => [
-      { id: newId, productId: product.id, slabNumber: nextSlabNumber, width: 0, height: 0, area: 0 },
-      ...prev,
-    ])
-    setNextSlabNumber((n) => n + 1)
-    requestAnimationFrame(() => widthInputRefs.current[newId]?.focus())
+    const row = newRow()
+    setLocalSlabs((prev) => [row, ...prev])
+    requestAnimationFrame(() => widthInputRefs.current[String(row.id)]?.focus())
   }
 
   function duplicateRow(index: number) {
+    const row = newRow()
     setLocalSlabs((prev) => {
       const slab = prev[index]
-      const newId = `__new__${nextSlabNumber}`
-      const duplicated = {
-        ...slab,
-        id: newId,
-        slabNumber: nextSlabNumber,
-        width: slab.width,
-        height: slab.height,
-        area: slab.area,
-      }
       return [
-        duplicated,
+        { width: slab.width, height: slab.height, area: slab.area, productId: slab.productId, id: row.id },
         ...prev,
       ]
     })
-    setNextSlabNumber((n) => n + 1)
-    requestAnimationFrame(() => widthInputRefs.current[`__new__${nextSlabNumber}`]?.focus())
+    requestAnimationFrame(() => widthInputRefs.current[String(row.id)]?.focus())
   }
 
   function removeRow(index: number) {
@@ -162,6 +152,10 @@ const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
   }), [localSlabs])
 
   const hasData = localSlabs.length > 0
+  const removingIndex = slabToRemove
+    ? localSlabs.findIndex((slab) => slab.id === slabToRemove.id)
+    : -1
+  const removingSerial = removingIndex >= 0 ? localSlabs.length - removingIndex : null
 
   return (
     <div className="rounded-xl border bg-card shadow-xs print:border print:shadow-none">
@@ -177,41 +171,59 @@ const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
         </div>
       </div>
 
-      <Table>
+      <Table className="[&_td]:px-2 [&_th]:px-2">
         <TableHeader>
           <TableRow className="bg-muted/20">
-            <TableHead className="w-12 text-xs font-medium text-muted-foreground">Slab No</TableHead>
-            <TableHead className="text-xs font-medium text-muted-foreground">Width (in)</TableHead>
-            <TableHead className="text-xs font-medium text-muted-foreground">Height (in)</TableHead>
-            <TableHead className="text-xs font-medium text-muted-foreground">Area (sq.ft)</TableHead>
-            <TableHead className="w-12 print:hidden" />
+            <TableHead className="w-16 text-xs font-medium text-muted-foreground sm:w-20">Slab No</TableHead>
+            <TableHead className="w-32 text-xs font-medium text-muted-foreground sm:w-40">Width (in)</TableHead>
+            <TableHead className="w-32 text-xs font-medium text-muted-foreground sm:w-40">Height (in)</TableHead>
+            <TableHead className="w-16 text-xs font-medium text-muted-foreground sm:w-20">Area (sq.ft)</TableHead>
+            <TableHead className="w-full" />
+            <TableHead className="w-10 print:hidden sm:w-12" />
           </TableRow>
         </TableHeader>
         <TableBody>
           {!hasData ? (
             <TableRow>
-              <TableCell colSpan={5} className="h-16 text-center text-sm text-muted-foreground">
+              <TableCell colSpan={6} className="h-16 text-center text-sm text-muted-foreground">
                 No slabs. Click "Add Slab" to get started.
               </TableCell>
             </TableRow>
           ) : (
             localSlabs.map((slab, index) => (
               <TableRow key={slab.id}>
-                <TableCell className="text-sm font-medium">{slab.slabNumber}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-7 shrink-0 text-muted-foreground/60 hover:text-primary print:hidden"
+                      onClick={() => duplicateRow(index)}
+                      title="Clone slab"
+                    >
+                      <Copy className="size-3.5" />
+                    </Button>
+                    <span className="text-sm font-medium tabular-nums">
+                      {localSlabs.length - index}
+                    </span>
+                  </div>
+                </TableCell>
                 <TableCell>
                   <Input
                     ref={(element) => { widthInputRefs.current[String(slab.id)] = element }}
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     value={slab.width || ''}
                     onChange={(e) => handleFieldChange(index, 'width', e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
                         heightInputRefs.current[String(slab.id)]?.focus()
                       }
                     }}
-                    className="h-8 w-24 print:hidden"
+                    className="h-8 w-full min-w-[6rem] print:hidden"
                   />
                   <span className="hidden print:inline text-sm">{slab.width || '-'}</span>
                 </TableCell>
@@ -219,42 +231,35 @@ const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
                   <Input
                     ref={(element) => { heightInputRefs.current[String(slab.id)] = element }}
                     type="number"
+                    inputMode="decimal"
                     step="0.01"
                     value={slab.height || ''}
                     onChange={(e) => handleFieldChange(index, 'height', e.target.value)}
+                    onFocus={(e) => e.target.select()}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
                         if (slab.width > 0 && slab.height > 0) addRow()
                       }
                     }}
-                    className="h-8 w-24 print:hidden"
+                    className="h-8 w-full min-w-[6rem] print:hidden"
                   />
                   <span className="hidden print:inline text-sm">{slab.height || '-'}</span>
                 </TableCell>
                 <TableCell className="text-sm font-mono font-medium">
                   {formatAreaValue(slab.area)}
                 </TableCell>
+                <TableCell />
                 <TableCell className="print:hidden">
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 text-muted-foreground/60 hover:text-primary"
-                      onClick={() => duplicateRow(index)}
-                      title="Duplicate slab"
-                    >
-                      <Copy className="size-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 text-muted-foreground/60 hover:text-destructive"
-                      onClick={() => removeRow(index)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 text-muted-foreground/60 hover:text-destructive"
+                    onClick={() => removeRow(index)}
+                    title="Remove slab"
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
                 </TableCell>
               </TableRow>
             ))
@@ -264,6 +269,7 @@ const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
           <TableRow className="border-t-2 border-primary/20 bg-primary/5 font-semibold">
             <TableCell colSpan={3} className="text-right text-sm text-foreground">Total for {product.name}</TableCell>
             <TableCell className="text-sm font-mono text-primary">{formatTotalArea(displayTotalArea)}</TableCell>
+            <TableCell />
             <TableCell className="print:hidden" />
           </TableRow>
         )}
@@ -273,7 +279,7 @@ const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
           <DialogHeader>
             <DialogTitle>Remove slab?</DialogTitle>
             <DialogDescription>
-              Slab {slabToRemove?.slabNumber} for {product.name} will be removed when you save this measurement.
+              Slab {removingSerial ?? ''} for {product.name} will be removed when you save this measurement.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -334,7 +340,6 @@ function MeasurementDetailPage() {
       map[slab.productId].push({
         id: slab.id,
         productId: slab.productId,
-        slabNumber: slab.slabNumber,
         width: Number(slab.width),
         height: Number(slab.height),
         area: Number(slab.area),
@@ -438,7 +443,6 @@ function MeasurementDetailPage() {
                   {
                     productId: slab.productId,
                     measurementId,
-                    slabNumber: slab.slabNumber,
                     width: slab.width,
                     height: slab.height,
                     area: slab.area,
@@ -478,10 +482,10 @@ function MeasurementDetailPage() {
 
   function printPage() {
     const tables = addedProducts.map((p: any) => {
-      const slabs = [...(slabsByProduct[p.id] ?? [])].sort((a, b) => a.slabNumber - b.slabNumber)
+      const slabs = [...(slabsByProduct[p.id] ?? [])].sort((a, b) => Number(a.id) - Number(b.id))
       const headers = ['Slab No', 'Width (in)', 'Height (in)', 'Area (sq.ft)']
-      const rows = slabs.map((s: SlabRow) => [
-        s.slabNumber,
+      const rows = slabs.map((s: SlabRow, index: number) => [
+        index + 1,
         s.width || '',
         s.height || '',
         formatAreaValue(s.area),
@@ -591,7 +595,7 @@ function MeasurementDetailPage() {
       title={measurement.name ? `${measurement.name} (${measurement.measurementNumber})` : `Measurement ${measurement.measurementNumber}`}
       description="Manage slab measurements for products"
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => navigate({ to: '/measurements' })} className="rounded-lg">
             <ArrowLeft className="mr-1.5 size-4" /> Back
           </Button>
@@ -724,35 +728,32 @@ function MeasurementDetailPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        <div className="flex items-end gap-4 print:hidden">
-          <div className="flex-1 space-y-1.5">
+        <div className="grid gap-3 sm:grid-cols-3 print:hidden">
+          <div className="space-y-1.5">
             <Label htmlFor="measurement-name">Measurement Name</Label>
             <Input
               id="measurement-name"
               placeholder="Enter measurement name"
               value={measurementName}
               onChange={(e) => setMeasurementName(e.target.value)}
-              className="max-w-md"
             />
           </div>
-          <div className="flex-1 space-y-1.5">
+          <div className="space-y-1.5">
             <Label htmlFor="measurement-phone">Phone Number</Label>
             <Input
               id="measurement-phone"
               placeholder="Enter phone number"
               value={measurementPhone}
               onChange={(e) => setMeasurementPhone(e.target.value)}
-              className="max-w-md"
             />
           </div>
-          <div className="flex-1 space-y-1.5">
+          <div className="space-y-1.5">
             <Label htmlFor="measurement-address">Address</Label>
             <Input
               id="measurement-address"
               placeholder="Enter address"
               value={measurementAddress}
               onChange={(e) => setMeasurementAddress(e.target.value)}
-              className="max-w-md"
             />
           </div>
         </div>

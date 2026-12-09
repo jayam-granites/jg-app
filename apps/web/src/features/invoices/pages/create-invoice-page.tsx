@@ -120,6 +120,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const [isHalfGst, setIsHalfGst] = useState(false)
   const [transportEnabled, setTransportEnabled] = useState(false)
   const [transportProviderId, setTransportProviderId] = useState('')
+  const [transportVehicleNumber, setTransportVehicleNumber] = useState('')
   const [transportAmount, setTransportAmount] = useState('')
   const [receivedAmount, setReceivedAmount] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('Cash')
@@ -268,10 +269,14 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     if (transport) {
       setTransportEnabled(true)
       setTransportProviderId(String(transport.transportProviderId))
+      setTransportVehicleNumber(
+        transport.vehicleNumber || transport.transportProvider?.vehicleNumber || '',
+      )
       setTransportAmount(transport.amount != null ? String(transport.amount) : '')
     } else {
       setTransportEnabled(false)
       setTransportProviderId('')
+      setTransportVehicleNumber('')
       setTransportAmount('')
     }
 
@@ -389,7 +394,8 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       invoiceTransports: selectedTransport
         ? [{
             amount: totals.transportCharge,
-            vehicleNumber: selectedTransport.vehicleNumber || '',
+            vehicleNumber:
+              transportVehicleNumber.trim().toUpperCase() || selectedTransport.vehicleNumber || '',
             transportProvider: selectedTransport,
           }]
         : [],
@@ -433,6 +439,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     editAddress,
     transportEnabled,
     transportProviderId,
+    transportVehicleNumber,
     transportProviders,
     lines,
     products,
@@ -513,6 +520,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       vehicleNumber: newTransportVehicle.trim() || undefined,
     })
     if (res?.data?.id) setTransportProviderId(String(res.data.id))
+    setTransportVehicleNumber(newTransportVehicle.trim().toUpperCase())
     setTransportOpen(false)
     setNewTransportName('')
     setNewTransportMobile('')
@@ -584,9 +592,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       transportEnabled && transportProviderId
         ? {
             transportProviderId: Number(transportProviderId),
-            vehicleNumber:
-              transportProviders.find((provider: any) => provider.id === Number(transportProviderId))
-                ?.vehicleNumber || undefined,
+            vehicleNumber: transportVehicleNumber.trim().toUpperCase() || undefined,
             amount: Number(transportAmount) || 0,
           }
         : undefined
@@ -960,7 +966,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                 <Truck className="size-4" /> Add transport charge
               </label>
               {transportEnabled && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
                     <Label className="text-xs">Transport Provider</Label>
                     <Select
@@ -971,6 +977,10 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                           return
                         }
                         setTransportProviderId(value)
+                        const provider = transportProviders.find(
+                          (item: any) => String(item.id) === value,
+                        )
+                        setTransportVehicleNumber(provider?.vehicleNumber || '')
                       }}
                     >
                       <SelectTrigger>
@@ -986,6 +996,15 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                         <SelectItem value="__add__">+ Add new provider</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Vehicle Number</Label>
+                    <Input
+                      value={transportVehicleNumber}
+                      onChange={(e) => setTransportVehicleNumber(e.target.value.toUpperCase())}
+                      placeholder="e.g. TN 01 AB 1234"
+                      className="font-mono uppercase"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Transport Charge (₹)</Label>

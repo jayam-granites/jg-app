@@ -19,7 +19,7 @@ export const slabsRepository = {
         productId,
         ...(createdById ? { measurement: { createdById } } : {}),
       },
-      orderBy: { slabNumber: 'asc' },
+      orderBy: { id: 'asc' },
     })
   },
 
@@ -27,13 +27,12 @@ export const slabsRepository = {
     return prisma.slab.findMany({
       where: { measurementId },
       include: { product: { select: { id: true, name: true } } },
-      orderBy: { slabNumber: 'asc' },
+      orderBy: { id: 'asc' },
     })
   },
 
   async create(data: {
     productId: number
-    slabNumber: number
     width: number
     height: number
     area: number
@@ -45,7 +44,6 @@ export const slabsRepository = {
   async update(
     id: number,
     data: {
-      slabNumber?: number
       width?: number
       height?: number
       area?: number

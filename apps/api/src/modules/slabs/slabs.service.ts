@@ -38,7 +38,6 @@ export const slabsService = {
   async create(
     data: {
       productId: number
-      slabNumber: number
       width: number
       height: number
       area: number
@@ -69,9 +68,6 @@ export const slabsService = {
       throw new ValidationError('Measurements only allow products in the Granites category')
     }
 
-    if (!data.slabNumber || data.slabNumber <= 0) {
-      throw new ValidationError('Slab number is required')
-    }
     if (!data.width || data.width <= 0) {
       throw new ValidationError('Width is required')
     }
@@ -89,7 +85,6 @@ export const slabsService = {
   async update(
     id: number,
     data: {
-      slabNumber?: number
       width?: number
       height?: number
       area?: number

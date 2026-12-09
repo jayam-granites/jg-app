@@ -125,7 +125,6 @@ export function useSlabs(productId: number | null) {
         data: {
           id: number
           productId: number
-          slabNumber: number
           width: number
           height: number
           area: number

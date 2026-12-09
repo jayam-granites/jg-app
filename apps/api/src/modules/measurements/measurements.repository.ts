@@ -33,7 +33,7 @@ export const measurementsRepository = {
       include: {
         slabs: {
           include: { product: { select: { id: true, name: true } } },
-          orderBy: { slabNumber: 'asc' },
+          orderBy: { id: 'asc' },
         },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -46,7 +46,7 @@ export const measurementsRepository = {
       include: {
         slabs: {
           include: { product: { select: { id: true, name: true } } },
-          orderBy: { slabNumber: 'asc' },
+          orderBy: { id: 'asc' },
         },
       },
     })

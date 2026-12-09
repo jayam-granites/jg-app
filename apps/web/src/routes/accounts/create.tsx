@@ -81,6 +81,8 @@ function CreateAccountPage() {
               <label className="text-sm font-medium">Initial Balance</label>
               <input
                 type="number"
+                step="any"
+                inputMode="decimal"
                 className="w-full rounded-md border px-3 py-2"
                 value={form.initialBalance}
                 onChange={(e) => setForm({ ...form, initialBalance: Number(e.target.value) })}

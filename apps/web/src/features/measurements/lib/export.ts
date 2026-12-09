@@ -39,13 +39,16 @@ export type MeasurementExport = {
 }
 
 export function toMeasurementExport(measurement: any): MeasurementExport {
-  const slabs: MeasurementSlabExport[] = (measurement?.slabs ?? []).map((slab: any) => ({
-    slabNumber: Number(slab.slabNumber),
-    width: Number(slab.width),
-    height: Number(slab.height),
-    area: Number(slab.area),
-    productName: slab.product?.name ?? 'Unknown',
-  }))
+  // Slab numbers are display-only and derived from creation order.
+  const slabs: MeasurementSlabExport[] = [...(measurement?.slabs ?? [])]
+    .sort((a: any, b: any) => Number(a.id) - Number(b.id))
+    .map((slab: any, index: number) => ({
+      slabNumber: index + 1,
+      width: Number(slab.width),
+      height: Number(slab.height),
+      area: Number(slab.area),
+      productName: slab.product?.name ?? 'Unknown',
+    }))
 
   return {
     id: Number(measurement?.id),

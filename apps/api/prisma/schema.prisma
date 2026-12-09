@@ -245,8 +245,6 @@ model Slab {
 
   measurementId Int? @map("measurement_id")
 
-  slabNumber Int @map("slab_number")
-
   width Decimal @db.Decimal(12, 2)
 
   height Decimal @db.Decimal(12, 2)

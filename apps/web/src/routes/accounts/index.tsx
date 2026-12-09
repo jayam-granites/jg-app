@@ -170,6 +170,8 @@ function AccountsPage() {
               </select>
               <input
                 type="number"
+                step="any"
+                inputMode="decimal"
                 className="rounded-md border px-3 py-2"
                 placeholder="Amount"
                 value={adjustForm.amount || ''}
