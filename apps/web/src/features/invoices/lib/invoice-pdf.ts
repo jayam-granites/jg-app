@@ -67,7 +67,12 @@ function numberToWords(value: number): string {
   return `${words} Only`
 }
 
-function drawInfo(doc: jsPDF, inv: any, mode: 'invoice' | 'adjusted' | 'taxInvoice', startY: number) {
+function drawInfo(
+  doc: jsPDF,
+  inv: any,
+  mode: 'invoice' | 'adjusted' | 'taxInvoice' | 'originalBill',
+  startY: number,
+) {
   const customer = inv.customer ?? {}
   const transport = inv.invoiceTransports?.[0]
   const vehicleNumber = transport?.vehicleNumber || transport?.transportProvider?.vehicleNumber || inv.vehicleNumber || ''
@@ -78,20 +83,41 @@ function drawInfo(doc: jsPDF, inv: any, mode: 'invoice' | 'adjusted' | 'taxInvoi
     { label: 'Invoice Date:', value: formatPdfDate(inv.invoiceDate) },
   ]
 
-  if (mode !== 'invoice' || transport || vehicleNumber) {
+  // Tax invoices are product + GST documents only; transport details belong on
+  // the transport/original bills instead.
+  if (mode === 'adjusted' && (transport || vehicleNumber)) {
     invoiceRows.push(
-      { label: 'Transport Mode:', value: transport || vehicleNumber ? 'By Road' : '-' },
+      { label: 'Transport Mode:', value: 'By Road' },
       { label: 'Vehicle No:', value: vehicleNumber || '-' },
     )
   }
 
-  if (mode !== 'invoice') {
+  if (mode === 'originalBill' && transport) {
+    const route = [transport.fromLocation, transport.toLocation].filter(Boolean).join(' to ')
+    const transporter = [
+      transport.transportProvider?.name,
+      transport.transportProvider?.mobile,
+    ].filter(Boolean).join(' - ')
+    invoiceRows.push(
+      { label: 'Transporter:', value: transporter || '-' },
+      { label: 'Transport Date:', value: transport.transportDate ? formatPdfDate(transport.transportDate) : '-' },
+      { label: 'Transport Mode:', value: 'By Road' },
+      { label: 'Vehicle No:', value: vehicleNumber || '-' },
+      ...(route ? [{ label: 'Route:', value: route }] : []),
+      ...(transport.remarks ? [{ label: 'Transport Notes:', value: transport.remarks, wrap: true }] : []),
+    )
+  }
+
+  if (mode !== 'invoice' && mode !== 'originalBill') {
     invoiceRows.push({
       label: 'Place of Supply:',
       value: mode === 'taxInvoice' ? customer.state || '—' : customer.state || customer.city || '-',
     })
   }
 
+  const infoHeight = mode === 'originalBill'
+    ? Math.max(38, 16 + invoiceRows.length * 5 + (transport?.remarks ? 5 : 0))
+    : 38
   drawInfoColumns(
     doc,
     {
@@ -99,7 +125,7 @@ function drawInfo(doc: jsPDF, inv: any, mode: 'invoice' | 'adjusted' | 'taxInvoi
       rows: [
         { label: 'Name:', value: customer.name },
         { label: 'Address:', value: address, wrap: true },
-        ...(mode !== 'invoice'
+        ...(mode !== 'invoice' && mode !== 'originalBill'
           ? [{ label: 'Party GSTIN:', value: inv.gstNumber || customer.gstNumber || '—' }]
           : []),
         { label: 'Phone:', value: customer.mobile || customer.phone || inv.customerMobile || '-' },
@@ -107,9 +133,27 @@ function drawInfo(doc: jsPDF, inv: any, mode: 'invoice' | 'adjusted' | 'taxInvoi
     },
     { title: 'Invoice Details', rows: invoiceRows },
     startY,
-    38,
+    infoHeight,
     { left: 24, right: 24 },
   )
+  return infoHeight
+}
+
+function drawSimpleCompanyHeader(doc: jsPDF): number {
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(18)
+  doc.setTextColor(...INK)
+  doc.text('Jayam Granites', PAGE_WIDTH / 2, 15, { align: 'center' })
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.text('Avinashi - Tiruppur', PAGE_WIDTH / 2, 21, { align: 'center' })
+  doc.setFontSize(7.4)
+  doc.text(COMPANY.phones, PAGE_WIDTH / 2, 25.5, { align: 'center' })
+  doc.setDrawColor(...INK)
+  doc.setLineWidth(0.8)
+  doc.line(MARGIN, 30, PAGE_WIDTH - MARGIN, 30)
+  doc.setTextColor(0, 0, 0)
+  return 35
 }
 
 async function drawBankAndTerms(
@@ -117,6 +161,7 @@ async function drawBankAndTerms(
   startY: number,
   showBank: boolean,
   payment?: { amount: number; invoiceNumber: string },
+  showTerms = true,
 ) {
   let y = startY
   if (y > 235) {
@@ -177,7 +222,7 @@ async function drawBankAndTerms(
     doc.setTextColor(30, 41, 59)
     const terms = doc.splitTextToSize(termsText, CONTENT_WIDTH - 109)
     doc.text(terms, MARGIN + 106, y + 11)
-  } else {
+  } else if (showTerms) {
     doc.rect(MARGIN, y, CONTENT_WIDTH, 22)
     doc.setFillColor(...SOFT)
     doc.rect(MARGIN, y, CONTENT_WIDTH, 6, 'F')
@@ -198,10 +243,12 @@ async function drawBankAndTerms(
   doc.setFontSize(8)
   doc.setTextColor(...INK)
   doc.text('For Jayam Granites', PAGE_WIDTH - MARGIN, y + 9, { align: 'right' })
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.2)
-  doc.setTextColor(...MUTED)
-  doc.text('(Proprietor)', PAGE_WIDTH - MARGIN, y + 14, { align: 'right' })
+  if (showBank) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(...MUTED)
+    doc.text('(Proprietor)', PAGE_WIDTH - MARGIN, y + 14, { align: 'right' })
+  }
   doc.setTextColor(0, 0, 0)
 }
 
@@ -362,16 +409,116 @@ function itemHsn(item: any): string {
   return item?.productVariant?.product?.hsnCode || item?.hsnCode || '-'
 }
 
-function genericDescription(name: string): string {
-  const value = (name || '').toLowerCase()
-  if (value.includes('leather')) return 'Leather Granites'
-  if (value.includes('tile')) return 'Tiles'
-  if (value.includes('kotta') || value.includes('stone')) return 'Kotta Stone'
-  return 'Polished Granites'
+type InvoiceUnit = { code?: string | null; name?: string | null } | null | undefined
+
+const STANDARD_UNIT_SHORT_NAMES: Record<string, { singular: string; plural: string }> = {
+  MG: { singular: 'MG', plural: 'MG' },
+  G: { singular: 'G', plural: 'G' },
+  KG: { singular: 'KG', plural: 'KG' },
+  ML: { singular: 'ML', plural: 'ML' },
+  L: { singular: 'L', plural: 'L' },
+  PC: { singular: 'PC', plural: 'PCS' },
+  PCS: { singular: 'PC', plural: 'PCS' },
+  NOS: { singular: 'NO', plural: 'NOS' },
+  PAIR: { singular: 'PAIR', plural: 'PAIR' },
+  PKT: { singular: 'PKT', plural: 'PKT' },
+  BOX: { singular: 'BOX', plural: 'BOX' },
+  BAG: { singular: 'BAG', plural: 'BAG' },
+  BTL: { singular: 'BTL', plural: 'BTL' },
+  CAN: { singular: 'CAN', plural: 'CAN' },
+  JAR: { singular: 'JAR', plural: 'JAR' },
+  POUCH: { singular: 'PCH', plural: 'PCH' },
+  BDL: { singular: 'BDL', plural: 'BDL' },
+  TUBE: { singular: 'TUBE', plural: 'TUBE' },
+  MM: { singular: 'MM', plural: 'MM' },
+  CM: { singular: 'CM', plural: 'CM' },
+  M: { singular: 'M', plural: 'M' },
+  IN: { singular: 'IN', plural: 'IN' },
+  FT: { singular: 'FT', plural: 'FT' },
+  SQFT: { singular: 'SQFT', plural: 'SQFT' },
+  SQM: { singular: 'SQM', plural: 'SQM' },
+  SLAB: { singular: 'SLAB', plural: 'SLABS' },
+  SLABS: { singular: 'SLAB', plural: 'SLABS' },
+}
+
+function unitShortNames(unit: InvoiceUnit): { singular: string; plural: string } {
+  const unitKey = String(unit?.code ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const standardNames = STANDARD_UNIT_SHORT_NAMES[unitKey]
+  if (standardNames) return standardNames
+
+  const code = String(unit?.code ?? '').trim().toUpperCase()
+  if (code) return { singular: code, plural: code }
+
+  const alias = unit?.name?.match(/\(([^)]*)\)/)?.[1]?.trim()
+  const shortName = alias || String(unit?.name ?? '').trim()
+  return { singular: shortName, plural: shortName }
+}
+
+function formatInvoiceUnitQuantity(value: number | string | null | undefined, unit: InvoiceUnit, decimals: 0 | 2) {
+  const quantity = Number(value ?? 0)
+  const normalizedQuantity = Number.isFinite(quantity) ? quantity : 0
+  const displayQuantity = normalizedQuantity.toLocaleString('en-IN', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: 2,
+  })
+  const names = unitShortNames(unit)
+  const unitName = normalizedQuantity === 1 ? names.singular : names.plural
+  return `${displayQuantity}${unitName ? ` ${unitName}` : ''}`
+}
+
+function itemSecondaryUnitQuantity(item: any): string {
+  if (!item.slabCount || (!item.secondaryUnitId && item.unitId)) return '—'
+  return formatInvoiceUnitQuantity(item.slabCount, item.secondaryUnit, 0)
+}
+
+const GRANITE_FINISHES: { pattern: RegExp; label: string }[] = [
+  { pattern: /leather/i, label: 'Leather' },
+  { pattern: /flam/i, label: 'Flamed' },
+  { pattern: /polish/i, label: 'Polished' },
+]
+
+/** Granite products are identified by their product category (or its parent). */
+function isGraniteItem(item: any): boolean {
+  const category = item?.productVariant?.product?.category
+  return [category?.name, category?.parent?.name].some((name) =>
+    String(name ?? '').toLowerCase().includes('granite'),
+  )
+}
+
+function graniteFinishLabel(item: any): string {
+  const typeAttribute = (item?.productVariant?.attributes ?? []).find((entry: any) => {
+    const code = String(entry?.attribute?.code ?? '').toUpperCase()
+    const name = String(entry?.attribute?.name ?? '').toLowerCase()
+    return code === 'TYPE' || code === 'FINISH' || name === 'type' || name === 'finish'
+  })
+
+  const candidates = [typeAttribute?.attributeValue?.value, item?.description]
+  for (const candidate of candidates) {
+    const value = String(candidate ?? '')
+    const finish = GRANITE_FINISHES.find(({ pattern }) => pattern.test(value))
+    if (finish) return finish.label
+  }
+  return 'Polished'
+}
+
+/**
+ * Tax invoices should not expose the granite shade/name. Granite lines are
+ * collapsed to their finish (e.g. "Polished Granites"); other items keep their
+ * normal description.
+ */
+function taxInvoiceDescription(item: any): string {
+  if (!isGraniteItem(item)) return item?.description ?? '-'
+  return `${graniteFinishLabel(item)} Granites`
+}
+
+/** Granite lines show only the finish; other products keep their own description. */
+function genericDescription(item: any): string {
+  if (!isGraniteItem(item)) return String(item?.description ?? '-')
+  return `${graniteFinishLabel(item)} Granites`
 }
 
 function genericDescriptions(items: any[]): string[] {
-  const base = items.map((item) => genericDescription(String(item.description ?? '')))
+  const base = items.map((item) => genericDescription(item))
   const counts = base.reduce<Record<string, number>>((acc, label) => {
     acc[label] = (acc[label] ?? 0) + 1
     return acc
@@ -432,22 +579,32 @@ export async function buildInvoicePdf(inv: any): Promise<jsPDF> {
     items.reduce((sum: number, item: any) => sum + Number(item.qty) * Number(item.rate), 0),
   )
   const subtotal = Number(inv.subtotal ?? computedSubtotal)
-  const loadingAmount = Number(inv.loadingAmount ?? 0)
-  const transportAmount = Number(inv.invoiceTransports?.[0]?.amount ?? 0)
-  const roundOffAmount = Number(inv.roundOffAmount ?? 0)
-  const grandTotal = Number(inv.grandTotal ?? 0)
+
+  // GST tax invoice shows product value + GST only. Loading/unloading and
+  // transport charges are intentionally excluded (they appear on the other bills).
+  const discountAmount = Number(inv.discountAmount ?? 0)
+  const taxableAmount = Number(
+    inv.taxableAmount ?? round2(inv.isHalfGst ? subtotal / 2 : subtotal),
+  )
+  const cgstAmount = Number(
+    inv.cgstAmount ?? round2(inv.isGst ? taxableAmount * 0.09 : 0),
+  )
+  const sgstAmount = Number(
+    inv.sgstAmount ?? round2(inv.isGst ? taxableAmount * 0.09 : 0),
+  )
+  const taxBeforeRound = round2(subtotal - discountAmount + cgstAmount + sgstAmount)
+  const roundOffAmount = round2(Math.ceil(taxBeforeRound) - taxBeforeRound)
+  const grandTotal = round2(taxBeforeRound + roundOffAmount)
 
   autoTable(doc, {
     startY: infoY + 43,
     head: [['S.No', 'Description of Goods', 'HSN Code', 'Unit', 'Secondary Unit', 'Rate (Rs.)', 'Amount (Rs.)']],
     body: items.map((item: any, index: number) => [
       index + 1,
-      item.description ?? '-',
+      taxInvoiceDescription(item),
       itemHsn(item) === '-' ? '—' : itemHsn(item),
-      `${Number(item.qty ?? 0).toFixed(2)}${item.unit?.code ? ` ${item.unit.code}` : ''}`,
-      item.slabCount && (item.secondaryUnitId || !item.unitId)
-        ? `${item.slabCount}${item.secondaryUnit?.code ? ` ${item.secondaryUnit.code}` : ''}`
-        : '—',
+      formatInvoiceUnitQuantity(item.qty, item.unit, 2),
+      itemSecondaryUnitQuantity(item),
       Number(item.rate ?? 0).toFixed(2),
       Number(item.amount ?? 0).toFixed(2),
     ]),
@@ -455,25 +612,22 @@ export async function buildInvoicePdf(inv: any): Promise<jsPDF> {
     margin: { top: 20, left: MARGIN, right: MARGIN, bottom: 16 },
     columnStyles: {
       0: { cellWidth: 12, halign: 'center' },
-      1: { cellWidth: 58 },
-      2: { cellWidth: 18, halign: 'center' },
-      3: { cellWidth: 22, halign: 'right' },
-      4: { cellWidth: 26, halign: 'right' },
-      5: { cellWidth: 24, halign: 'right' },
-      6: { cellWidth: 30, halign: 'right' },
+      1: { cellWidth: 50 },
+      2: { cellWidth: 16, halign: 'center' },
+      3: { cellWidth: 34, halign: 'right' },
+      4: { cellWidth: 32, halign: 'right' },
+      5: { cellWidth: 21, halign: 'right' },
+      6: { cellWidth: 25, halign: 'right' },
     },
   })
 
   let y = (doc as any).lastAutoTable.finalY + 5
-  const discountAmount = Number(inv.discountAmount ?? 0)
-  const summaryRows: [string, string][] = [['Total Taxable', money(subtotal)]]
-  if (loadingAmount > 0) summaryRows.push(['Loading / Unloading', money(loadingAmount)])
-  if (transportAmount > 0) summaryRows.push(['Transport Charges', money(transportAmount)])
+  const summaryRows: [string, string][] = [['Products Total', money(subtotal)]]
   if (discountAmount > 0) summaryRows.push(['Discount', `- ${money(discountAmount)}`])
   if (inv.isGst) {
     const suffix = inv.isHalfGst ? ' (Half GST)' : ''
-    summaryRows.push([`CGST @ 9%${suffix}`, money(Number(inv.cgstAmount ?? 0))])
-    summaryRows.push([`SGST @ 9%${suffix}`, money(Number(inv.sgstAmount ?? 0))])
+    summaryRows.push([`CGST @ 9%${suffix}`, money(cgstAmount)])
+    summaryRows.push([`SGST @ 9%${suffix}`, money(sgstAmount)])
   }
   if (Math.abs(roundOffAmount) > 0.001) summaryRows.push(['Round Off', money(roundOffAmount)])
   summaryRows.push(['GRAND TOTAL', money(grandTotal)])
@@ -490,8 +644,11 @@ export async function buildInvoicePdf(inv: any): Promise<jsPDF> {
 
 async function buildAdjustedBill(inv: any, mode: 'transport' | 'original'): Promise<jsPDF> {
   const doc = baseDoc()
-  const infoY = drawCompanyHeader(doc, { showGstin: true })
-  drawInfo(doc, inv, 'adjusted', infoY)
+  const isOriginalBill = mode === 'original'
+  const infoY = isOriginalBill
+    ? drawSimpleCompanyHeader(doc)
+    : drawCompanyHeader(doc, { showGstin: true })
+  const infoHeight = drawInfo(doc, inv, isOriginalBill ? 'originalBill' : 'adjusted', infoY)
 
   const items = inv.items ?? []
   const descriptions = genericDescriptions(items)
@@ -508,68 +665,83 @@ async function buildAdjustedBill(inv: any, mode: 'transport' | 'original'): Prom
   const cgstAmount = round2(taxableAmount * 0.09)
   const sgstAmount = round2(taxableAmount * 0.09)
   const totalTaxAmount = round2(cgstAmount + sgstAmount)
-  const grandTotal = round2(subtotal + totalTaxAmount)
-  const totalSlabs = items.reduce((sum: number, item: any) => sum + Number(item.slabCount ?? 0), 0)
-  const totalSqft = items.reduce((sum: number, item: any) => sum + Number(item.qty ?? 0), 0)
+  const loadingAmount = isOriginalBill ? Number(inv.loadingAmount ?? 0) : 0
+  const transport = isOriginalBill ? inv.invoiceTransports?.[0] : undefined
+  const transportAmount = Number(transport?.amount ?? 0)
+  const roundOffAmount = isOriginalBill ? Number(inv.roundOffAmount ?? 0) : 0
+  const grandTotal = round2(
+    subtotal + loadingAmount + transportAmount + totalTaxAmount + roundOffAmount,
+  )
 
   autoTable(doc, {
-    startY: infoY + 43,
+    startY: infoY + infoHeight + 5,
     head: [['S.No', 'Description of Goods', 'HSN Code', 'Unit', 'Secondary Unit', 'Rate (Rs.)', 'Amount (Rs.)']],
     body: items.map((item: any, index: number) => [
       index + 1,
       descriptions[index],
       itemHsn(item),
-      `${Number(item.qty ?? 0).toFixed(2)}${item.unit?.code ? ` ${item.unit.code}` : ''}`,
-      item.slabCount && (item.secondaryUnitId || !item.unitId)
-        ? `${item.slabCount}${item.secondaryUnit?.code ? ` ${item.secondaryUnit.code}` : ''}`
-        : '-',
+      formatInvoiceUnitQuantity(item.qty, item.unit, 2),
+      itemSecondaryUnitQuantity(item),
       rates[index].toFixed(2),
       round2(Number(item.qty ?? 0) * rates[index]).toFixed(2),
     ]),
-    foot: [[
-      '',
-      `Total Units: ${totalSqft.toFixed(2)}   |   Total Secondary: ${totalSlabs}`,
-      '',
-      '',
-      '',
-      '',
-      Number(subtotal).toFixed(2),
-    ]],
-    showFoot: 'lastPage',
     ...tableStyles,
     margin: { top: 20, left: MARGIN, right: MARGIN, bottom: 16 },
     columnStyles: {
       0: { cellWidth: 12, halign: 'center' },
-      1: { cellWidth: 58 },
-      2: { cellWidth: 18, halign: 'center' },
-      3: { cellWidth: 22, halign: 'right' },
-      4: { cellWidth: 26, halign: 'right' },
-      5: { cellWidth: 24, halign: 'right' },
-      6: { cellWidth: 30, halign: 'right' },
+      1: { cellWidth: 50 },
+      2: { cellWidth: 16, halign: 'center' },
+      3: { cellWidth: 34, halign: 'right' },
+      4: { cellWidth: 32, halign: 'right' },
+      5: { cellWidth: 21, halign: 'right' },
+      6: { cellWidth: 25, halign: 'right' },
     },
   })
 
   let y = (doc as any).lastAutoTable.finalY + 5
   const summaryRows: [string, string][] = [['Products Total', money(subtotal)]]
+  if (loadingAmount > 0) summaryRows.push(['Loading / Unloading', money(loadingAmount)])
+  if (transportAmount > 0) {
+    summaryRows.push([
+      transport?.transportProvider?.name
+        ? `Transport (${transport.transportProvider.name})`
+        : 'Transport Charges',
+      money(transportAmount),
+    ])
+  }
   if (gstEnabled) {
     const suffix = halfGst ? ' (Half GST)' : ''
     summaryRows.push([`CGST @ 9%${suffix}`, money(cgstAmount)])
     summaryRows.push([`SGST @ 9%${suffix}`, money(sgstAmount)])
   }
+  if (Math.abs(roundOffAmount) > 0.001) {
+    summaryRows.push(['Round Off', money(roundOffAmount)])
+  }
   summaryRows.push(['GRAND TOTAL', money(grandTotal)])
 
   y = drawSummary(doc, y, summaryRows) + 7
   y = drawWords(doc, y, numberToWords(grandTotal))
-  await drawBankAndTerms(doc, y + 3, true, {
-    amount: grandTotal,
-    invoiceNumber: String(inv.invoiceNumber ?? ''),
-  })
+  await drawBankAndTerms(
+    doc,
+    y + 3,
+    mode === 'transport',
+    mode === 'transport'
+      ? {
+          amount: grandTotal,
+          invoiceNumber: String(inv.invoiceNumber ?? ''),
+        }
+      : undefined,
+    mode === 'transport',
+  )
   finalizePdf(doc, { footerLeft: 'This is a computer generated document.' })
   return doc
 }
 
-export function buildTransportBillPdf(inv: any): Promise<jsPDF> {
-  return buildAdjustedBill(inv, 'transport')
+export function buildTransportBillPdf(inv: any, invoiceNumber: string): Promise<jsPDF> {
+  if (!invoiceNumber.trim()) {
+    return Promise.reject(new Error('The next tax invoice number is unavailable'))
+  }
+  return buildAdjustedBill({ ...inv, invoiceNumber }, 'transport')
 }
 
 export function buildOriginalBillPdf(inv: any): Promise<jsPDF> {

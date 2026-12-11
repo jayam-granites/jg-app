@@ -33,8 +33,10 @@ type InvoiceLine = {
   name: string
   unitId?: number
   unitCode?: string
+  unitName?: string
   secondaryUnitId?: number
   secondaryUnitCode?: string
+  secondaryUnitName?: string
   slabCount: number
   sqft: number
   rate: number
@@ -69,8 +71,10 @@ function variantUnits(product: any) {
     productVariantId: variant?.id as number | undefined,
     unitId: variant?.unitId as number | undefined,
     unitCode: (variant?.unit?.code ?? '') as string,
+    unitName: (variant?.unit?.name ?? '') as string,
     secondaryUnitId: (variant?.secondaryUnitId ?? undefined) as number | undefined,
     secondaryUnitCode: (variant?.secondaryUnit?.code ?? '') as string,
+    secondaryUnitName: (variant?.secondaryUnit?.name ?? '') as string,
   }
 }
 
@@ -116,6 +120,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const [loadingAmountInput, setLoadingAmountInput] = useState('')
   const [loadingAmountTouched, setLoadingAmountTouched] = useState(false)
   const [invoiceType, setInvoiceType] = useState<InvoiceNumberScope>('normal')
+  const [invoiceNumberInput, setInvoiceNumberInput] = useState('')
   const [gstNumber, setGstNumber] = useState('')
   const [isHalfGst, setIsHalfGst] = useState(false)
   const [transportEnabled, setTransportEnabled] = useState(false)
@@ -255,6 +260,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     setCustomerId(seededCustomerId)
     gstSeedCustomer.current = seededCustomerId
     setInvoiceType(inv.invoiceType === 'gst' ? 'gst' : 'normal')
+    setInvoiceNumberInput(inv.invoiceNumber ?? '')
     setGstNumber(inv.gstNumber ?? '')
     setIsHalfGst(Boolean(inv.isHalfGst))
     setLoadingRate(inv.loadingRate != null ? String(inv.loadingRate) : '0')
@@ -295,8 +301,10 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
           name: item.description ?? product?.name ?? '',
           unitId: item.unitId ?? undefined,
           unitCode: item.unit?.code ?? '',
+          unitName: item.unit?.name ?? '',
           secondaryUnitId: item.secondaryUnitId ?? undefined,
           secondaryUnitCode: item.secondaryUnit?.code ?? '',
+          secondaryUnitName: item.secondaryUnit?.name ?? '',
           slabCount: Number(item.slabCount ?? 0),
           sqft: Number(item.qty ?? 0),
           rate: Number(item.rate ?? 0),
@@ -318,7 +326,8 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     const transportCharge = transportEnabled ? Number(transportAmount) || 0 : 0
     const totalBeforeTax = round2(subtotal + loadingAmount + transportCharge)
     const gstPercent = 18
-    const taxableAmount = isGst ? round2(isHalfGst ? totalBeforeTax / 2 : totalBeforeTax) : 0
+    // GST is charged on the product value only, not on loading or transport.
+    const taxableAmount = isGst ? round2(isHalfGst ? subtotal / 2 : subtotal) : 0
     const cgstAmount = round2(taxableAmount * 0.09)
     const sgstAmount = round2(taxableAmount * 0.09)
     const totalTaxAmount = round2(cgstAmount + sgstAmount)
@@ -359,7 +368,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       : undefined
 
     return {
-      invoiceNumber: editingInvoice?.invoiceNumber ?? nextNumber,
+      invoiceNumber: invoiceNumberInput.trim() || editingInvoice?.invoiceNumber || nextNumber,
       invoiceDate: editingInvoice?.invoiceDate ?? new Date().toISOString(),
       invoiceType,
       gstNumber: isGst ? gstNumber.trim().toUpperCase() : undefined,
@@ -411,14 +420,26 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
           amount: round2(line.sqft * line.rate),
           unitId: line.unitId,
           secondaryUnitId: line.secondaryUnitId,
-          unit: line.unitCode ? { code: line.unitCode } : null,
-          secondaryUnit: line.secondaryUnitCode ? { code: line.secondaryUnitCode } : null,
+          unit: line.unitCode || line.unitName
+            ? { code: line.unitCode, name: line.unitName }
+            : null,
+          secondaryUnit: line.secondaryUnitCode || line.secondaryUnitName
+            ? { code: line.secondaryUnitCode, name: line.secondaryUnitName }
+            : null,
           isLoadingApplicable: line.isLoadingApplicable,
-          productVariant: product?.variants?.find((variant: any) => variant.id === line.productVariantId)
-            ? { product: { hsnCode: product.hsnCode } }
-            : product
-              ? { product: { hsnCode: product.hsnCode } }
-              : undefined,
+          productVariant: product
+            ? {
+                attributes:
+                  product.variants?.find((variant: any) => variant.id === line.productVariantId)
+                    ?.attributes ?? [],
+                product: {
+                  id: product.id,
+                  name: product.name,
+                  hsnCode: product.hsnCode,
+                  category: product.category,
+                },
+              }
+            : undefined,
         }
       }),
     }
@@ -426,6 +447,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     nextNumber,
     editingInvoice,
     invoiceType,
+    invoiceNumberInput,
     gstNumber,
     isGst,
     isHalfGst,
@@ -562,6 +584,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
 
     const payload = {
       customerId,
+      invoiceNumber: invoiceNumberInput.trim() || undefined,
       invoiceDate: editingInvoice?.invoiceDate ?? new Date().toISOString(),
       invoiceType,
       gstNumber: isGst ? gstNumber.trim().toUpperCase() : undefined,
@@ -707,14 +730,15 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
               </Label>
               <Input
                 id="invoice-number-preview"
-                readOnly
-                value={editingInvoice?.invoiceNumber ?? nextNumber}
-                className="font-mono font-semibold"
+                value={invoiceNumberInput.trim() || editingInvoice?.invoiceNumber || nextNumber}
+                onChange={(e) => setInvoiceNumberInput(e.target.value)}
+                placeholder={nextNumber}
+                className="border-primary/40 font-mono font-semibold"
               />
               <p className="text-xs text-muted-foreground">
                 {isEditing
-                  ? 'The invoice number stays the same when editing.'
-                  : `Assigned when the invoice is saved. ${isGst ? 'GST' : 'Normal'} sequence only.`}
+                  ? 'The invoice number can be edited. It must be unique.'
+                  : 'Edit to use your own invoice number, or leave it to follow the selected sequence when saved.'}
               </p>
             </div>
             <div className="space-y-1.5">
@@ -820,7 +844,9 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
           <div className="flex items-center justify-between border-b px-4 py-3">
             <div>
               <h3 className="text-base font-semibold">Products</h3>
-              <p className="text-xs text-muted-foreground">Price is editable per product. Loading applies only to checked products.</p>
+              <p className="text-xs text-muted-foreground">
+                Price is editable per product. Loading applies only to checked products.
+              </p>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={() => setAddItemOpen(true)}>
               <Plus className="mr-1.5 size-4" /> Add Product
@@ -831,8 +857,8 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
             <TableHeader>
               <TableRow className="bg-muted/20">
                 <TableHead className="text-xs font-medium">Product / Granite</TableHead>
-                <TableHead className="w-28 text-xs font-medium text-right">Unit</TableHead>
-                <TableHead className="w-28 text-xs font-medium text-right">Secondary Unit</TableHead>
+                <TableHead className="w-40 text-xs font-medium text-right">Unit</TableHead>
+                <TableHead className="w-36 text-xs font-medium text-right">Secondary Unit</TableHead>
                 <TableHead className="w-32 text-xs font-medium text-right">Rate (₹)</TableHead>
                 <TableHead className="w-32 text-xs font-medium text-right">Total Amount</TableHead>
                 <TableHead className="w-12" />
@@ -860,14 +886,47 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                         Add loading/unloading
                       </label>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-sm">
-                      {line.sqft.toFixed(2)}
-                      {line.unitCode ? ` ${line.unitCode}` : ''}
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          value={line.sqft || ''}
+                          onChange={(e) => updateLine(line.key, { sqft: Number(e.target.value) || 0 })}
+                          onFocus={(e) => e.target.select()}
+                          className="h-8 w-24 text-right font-mono"
+                        />
+                        {line.unitCode && (
+                          <span className="text-xs text-muted-foreground">{line.unitCode}</span>
+                        )}
+                      </div>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-sm">
-                      {line.slabCount && (line.secondaryUnitId || !line.unitId)
-                        ? `${line.slabCount}${line.secondaryUnitCode ? ` ${line.secondaryUnitCode}` : ''}`
-                        : '—'}
+                    <TableCell className="text-right">
+                      {line.secondaryUnitId ? (
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Input
+                            type="number"
+                            inputMode="numeric"
+                            min="0"
+                            step="1"
+                            value={line.slabCount || ''}
+                            onChange={(e) =>
+                              updateLine(line.key, { slabCount: Number(e.target.value) || 0 })
+                            }
+                            onFocus={(e) => e.target.select()}
+                            className="h-8 w-20 text-right font-mono"
+                          />
+                          {line.secondaryUnitCode && (
+                            <span className="text-xs text-muted-foreground">
+                              {line.secondaryUnitCode}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Input

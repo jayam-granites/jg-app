@@ -13,7 +13,27 @@ const invoiceInclude = {
       secondaryUnit: { select: { id: true, code: true, name: true } },
       productVariant: {
         select: {
-          product: { select: { id: true, name: true, hsnCode: true } },
+          product: {
+            select: {
+              id: true,
+              name: true,
+              hsnCode: true,
+              category: {
+                select: {
+                  id: true,
+                  name: true,
+                  parent: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+          attributes: {
+            where: { isActive: true },
+            select: {
+              attribute: { select: { id: true, code: true, name: true } },
+              attributeValue: { select: { id: true, value: true } },
+            },
+          },
         },
       },
     },
@@ -132,6 +152,27 @@ export const invoicesRepository = {
         where: { scope },
         data: { currentNumber: nextSequence },
       })
+      const invoice = await this.createWithItems({ ...data, invoiceNumber }, tx)
+      await synchronizeInvoiceExpenses(tx, {
+        id: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceDate: invoice.invoiceDate,
+        loadingAmount: invoice.loadingAmount,
+        invoiceTransports: invoice.invoiceTransports.map((transport) => ({
+          transportProviderId: transport.transportProviderId,
+          amount: transport.amount,
+        })),
+      })
+      return invoice
+    })
+  },
+
+  /**
+   * Creates an invoice with a caller-supplied number (allowed for GST bills so
+   * the number can match the business's external GST series).
+   */
+  async createWithNumber(data: Omit<InvoiceCreateData, 'invoiceNumber'>, invoiceNumber: string) {
+    return prisma.$transaction(async (tx) => {
       const invoice = await this.createWithItems({ ...data, invoiceNumber }, tx)
       await synchronizeInvoiceExpenses(tx, {
         id: invoice.id,

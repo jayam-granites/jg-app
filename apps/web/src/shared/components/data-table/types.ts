@@ -17,6 +17,7 @@ export type DataTableRowAction<TData> = {
   onClick: (row: TData) => void
   variant?: 'default' | 'destructive' | 'outline' | 'ghost'
   disabled?: (row: TData) => boolean
+  hidden?: (row: TData) => boolean
 }
 
 export type DataTableBulkAction<TData> = {

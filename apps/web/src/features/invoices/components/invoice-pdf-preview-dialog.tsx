@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { FileText, ReceiptText, Truck } from 'lucide-react'
+import { nextInvoiceNumber } from '@jg-app/shared'
 import { Button } from '@/components/ui/button'
 import { PdfPreviewDialog } from '@/components/ui/pdf-preview-dialog'
 import { cn } from '@/lib/utils'
+import { useInvoiceNumbering } from '../hooks/use-invoices'
 import {
   buildInvoicePdf,
   buildOriginalBillPdf,
@@ -18,6 +20,10 @@ const BILL_TYPES: { id: BillType; label: string; icon: typeof FileText }[] = [
   { id: 'tax', label: 'Tax Invoice', icon: FileText },
 ]
 
+function invoiceIsGst(invoice: any): boolean {
+  return Boolean(invoice?.isGst) || invoice?.invoiceType === 'gst'
+}
+
 type InvoicePdfPreviewDialogProps = {
   invoice: any | null
   open: boolean
@@ -25,9 +31,24 @@ type InvoicePdfPreviewDialogProps = {
 }
 
 export function InvoicePdfPreviewDialog({ invoice, open, onOpenChange }: InvoicePdfPreviewDialogProps) {
+  const { data: numberingRes, isError: numberingError } = useInvoiceNumbering()
+  const nextTaxInvoiceNumber = numberingRes?.data
+    ? nextInvoiceNumber(numberingRes.data, 'gst')
+    : undefined
+  const isGst = invoiceIsGst(invoice)
+  // GST invoices only print the Tax Invoice; non-GST bills use the adjusted copies.
+  const billTypes = isGst
+    ? BILL_TYPES.filter((type) => type.id === 'tax')
+    : BILL_TYPES.filter((type) => type.id !== 'tax')
   const [billType, setBillType] = useState<BillType>('original')
   const [file, setFile] = useState<Blob | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const activeBillType = billTypes.some((type) => type.id === billType)
+    ? billType
+    : isGst
+      ? 'tax'
+      : 'original'
 
   useEffect(() => {
     if (!open || !invoice) return
@@ -35,13 +56,21 @@ export function InvoicePdfPreviewDialog({ invoice, open, onOpenChange }: Invoice
     setFile(null)
     setError(null)
 
-    const build = billType === 'transport'
-      ? buildTransportBillPdf
-      : billType === 'original'
-        ? buildOriginalBillPdf
-        : buildInvoicePdf
+    if (activeBillType === 'transport' && numberingError) {
+      setError('Failed to load tax invoice numbering settings')
+      return
+    }
+    let document: ReturnType<typeof buildInvoicePdf>
+    if (activeBillType === 'transport') {
+      if (!nextTaxInvoiceNumber) return
+      document = buildTransportBillPdf(invoice, nextTaxInvoiceNumber)
+    } else {
+      document = activeBillType === 'original'
+        ? buildOriginalBillPdf(invoice)
+        : buildInvoicePdf(invoice)
+    }
 
-    void build(invoice)
+    void document
       .then((doc) => {
         if (!cancelled) setFile(doc.output('blob'))
       })
@@ -54,16 +83,17 @@ export function InvoicePdfPreviewDialog({ invoice, open, onOpenChange }: Invoice
     return () => {
       cancelled = true
     }
-  }, [open, invoice, billType])
+  }, [open, invoice, activeBillType, nextTaxInvoiceNumber, numberingError])
 
   useEffect(() => {
-    if (!open) setBillType('original')
-  }, [open])
+    if (!open) return
+    setBillType(isGst ? 'tax' : 'original')
+  }, [open, isGst])
 
   const baseFilename = invoice ? invoicePdfFilename(invoice).replace(/\.pdf$/i, '') : 'invoice'
-  const filename = billType === 'transport'
+  const filename = activeBillType === 'transport'
     ? `${baseFilename.replace(/^Tax Invoice/, 'Transport Bill')}.pdf`
-    : billType === 'original'
+    : activeBillType === 'original'
       ? `${baseFilename.replace(/^Tax Invoice/, 'Original Bill')}.pdf`
       : `${baseFilename}.pdf`
 
@@ -75,13 +105,13 @@ export function InvoicePdfPreviewDialog({ invoice, open, onOpenChange }: Invoice
       title={`PDF Bill Preview${invoice?.invoiceNumber ? ` · ${invoice.invoiceNumber}` : ''}`}
       filename={filename}
       error={error}
-      toolbar={BILL_TYPES.map(({ id, label, icon: Icon }) => (
+      toolbar={billTypes.map(({ id, label, icon: Icon }) => (
         <Button
           key={id}
           type="button"
-          variant={billType === id ? 'secondary' : 'ghost'}
+          variant={activeBillType === id ? 'secondary' : 'ghost'}
           size="sm"
-          className={cn('h-8 px-3 text-xs', billType === id && 'font-semibold')}
+          className={cn('h-8 px-3 text-xs', activeBillType === id && 'font-semibold')}
           onClick={() => setBillType(id)}
         >
           <Icon className="mr-1.5 size-3.5" />

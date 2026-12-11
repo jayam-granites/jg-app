@@ -5,9 +5,9 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction, DataTableBulkAction } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
-import { useInvoices, useCancelInvoice, useDeleteInvoice } from '@/features/invoices/hooks/use-invoices'
+import { useInvoices, useCancelInvoice, useDeleteInvoice, useInvoiceNumbering } from '@/features/invoices/hooks/use-invoices'
 import { useLookupOptions, lookupOptionMap, optionColorClasses } from '@/features/masters/hooks/use-lookups'
-import { LOOKUP_GROUPS } from '@jg-app/shared'
+import { LOOKUP_GROUPS, nextInvoiceNumber } from '@jg-app/shared'
 import { formatDate } from '@/lib/date'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -44,6 +44,7 @@ function InvoicesListPage() {
   const { data: invoicesRes, isLoading } = useInvoices(
     invoiceTypeFilter === 'all' ? undefined : invoiceTypeFilter,
   )
+  const { data: numberingRes, isError: numberingError } = useInvoiceNumbering()
   const { data: statusOptionsRes } = useLookupOptions(LOOKUP_GROUPS.INVOICE_STATUS)
   const deleteInvoice = useDeleteInvoice()
   const cancelInvoice = useCancelInvoice()
@@ -54,6 +55,9 @@ function InvoicesListPage() {
   const [pdfPreviewInvoice, setPdfPreviewInvoice] = useState<any | null>(null)
 
   const invoices = invoicesRes?.data ?? []
+  const nextTaxInvoiceNumber = numberingRes?.data
+    ? nextInvoiceNumber(numberingRes.data, 'gst')
+    : undefined
   const statusMap = useMemo(
     () => lookupOptionMap(statusOptionsRes?.data?.[LOOKUP_GROUPS.INVOICE_STATUS] ?? []),
     [statusOptionsRes],
@@ -126,8 +130,9 @@ function InvoicesListPage() {
         },
       },
       {
-        label: 'Print Bill',
+        label: 'Print Tax Invoice',
         icon: FileText,
+        hidden: (item) => item.invoiceType !== 'gst',
         onClick: (item) => {
           const invoice = findInvoice(item)
           if (invoice) previewPdf(buildInvoicePdf(invoice))
@@ -136,6 +141,7 @@ function InvoicesListPage() {
       {
         label: 'Download Tax Invoice',
         icon: Download,
+        hidden: (item) => item.invoiceType !== 'gst',
         onClick: (item) => {
           const invoice = findInvoice(item)
           if (invoice) {
@@ -148,14 +154,25 @@ function InvoicesListPage() {
       {
         label: 'Print Transport Bill',
         icon: Truck,
+        hidden: (item) => item.invoiceType === 'gst',
         onClick: (item) => {
           const invoice = findInvoice(item)
-          if (invoice) previewPdf(buildTransportBillPdf(invoice))
+          if (!invoice) return
+          if (!nextTaxInvoiceNumber) {
+            window.alert(
+              numberingError
+                ? 'Failed to load tax invoice numbering settings'
+                : 'Tax invoice numbering is still loading. Please try again.',
+            )
+            return
+          }
+          previewPdf(buildTransportBillPdf(invoice, nextTaxInvoiceNumber))
         },
       },
       {
         label: 'Print Original Bill',
         icon: ReceiptText,
+        hidden: (item) => item.invoiceType === 'gst',
         onClick: (item) => {
           const invoice = findInvoice(item)
           if (invoice) previewPdf(buildOriginalBillPdf(invoice))
@@ -195,7 +212,7 @@ function InvoicesListPage() {
         },
       },
     ]
-  }, [invoices, navigate, canViewInsights, canEditInvoice, cancelInvoice])
+  }, [invoices, navigate, canViewInsights, canEditInvoice, cancelInvoice, nextTaxInvoiceNumber, numberingError])
 
   const bulkActions: DataTableBulkAction<InvoiceRow>[] = useMemo(
     () => [

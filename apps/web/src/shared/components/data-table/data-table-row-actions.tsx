@@ -18,7 +18,9 @@ export function DataTableRowActions<TData>({
   actions,
   row,
 }: DataTableRowActionsProps<TData>) {
-  if (!actions.length) return null
+  const visibleActions = actions.filter((action) => !action.hidden?.(row))
+
+  if (!visibleActions.length) return null
 
   return (
     <div onClick={(event) => event.stopPropagation()}>
@@ -34,7 +36,7 @@ export function DataTableRowActions<TData>({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40 rounded-md">
-          {actions.map((action, idx) => (
+          {visibleActions.map((action, idx) => (
             <DropdownMenuItem
               key={idx}
               onClick={() => action.onClick(row)}

@@ -40,6 +40,7 @@ export type InvoiceItemFormData = {
 
 export const CreateInvoiceSchema = object({
   customerId: number('Customer is required'),
+  invoiceNumber: optional(string()),
   invoiceDate: optional(string()),
   dueDate: optional(string()),
   invoiceType: optional(picklist(['normal', 'gst'])),
@@ -80,6 +81,7 @@ export const CreateInvoiceSchema = object({
 
 export type CreateInvoiceFormData = {
   customerId: number
+  invoiceNumber?: string
   invoiceDate?: string
   dueDate?: string
   invoiceType?: 'normal' | 'gst'
@@ -120,6 +122,7 @@ export type CreateInvoiceFormData = {
 
 export const UpdateInvoiceSchema = object({
   customerId: optional(number()),
+  invoiceNumber: optional(string()),
   invoiceDate: optional(string()),
   status: optional(string()),
   dueDate: optional(string()),

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useParams, useNavigate } from '@tanstack/react-router'
 import { ArrowLeft, Ban, CheckCircle2, FileText, Loader2, MoreHorizontal, Pencil, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet } from 'lucide-react'
-import { useInvoice, useCancelInvoice, useDeleteInvoicePayment, useDeleteInvoiceCommission } from '../hooks/use-invoices'
+import { useInvoice, useCancelInvoice, useDeleteInvoicePayment, useDeleteInvoiceCommission, useInvoiceNumbering } from '../hooks/use-invoices'
 import { useUpdateCustomer } from '@/features/customers/hooks/use-customers'
 import { useLookupOptions, lookupOptionMap, optionColorClasses } from '@/features/masters/hooks/use-lookups'
-import { LOOKUP_GROUPS } from '@jg-app/shared'
+import { LOOKUP_GROUPS, nextInvoiceNumber } from '@jg-app/shared'
 import { previewPdf } from '@/lib/pdf'
 import { formatDate } from '@/lib/date'
 import { buildInvoicePdf, buildOriginalBillPdf, buildTransportBillPdf } from '../lib/invoice-pdf'
@@ -41,6 +41,7 @@ export function ViewInvoicePage() {
   const canViewInsights = hasPermission('accounting:read')
   const canEditInvoice = hasPermission('invoices:manage')
   const { data: res, isLoading } = useInvoice(Number(id))
+  const { data: numberingRes, isError: numberingError } = useInvoiceNumbering()
   const { data: statusOptionsRes } = useLookupOptions(LOOKUP_GROUPS.INVOICE_STATUS)
   const deletePayment = useDeleteInvoicePayment()
   const updateCustomer = useUpdateCustomer()
@@ -111,7 +112,16 @@ export function ViewInvoicePage() {
   }
 
   function previewTransportBill() {
-    previewPdf(buildTransportBillPdf(inv))
+    const settings = numberingRes?.data
+    if (!settings) {
+      window.alert(
+        numberingError
+          ? 'Failed to load tax invoice numbering settings'
+          : 'Tax invoice numbering is still loading. Please try again.',
+      )
+      return
+    }
+    previewPdf(buildTransportBillPdf(inv, nextInvoiceNumber(settings, 'gst')))
   }
 
   function previewOriginalBill() {
@@ -219,15 +229,20 @@ export function ViewInvoicePage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onClick={previewInvoicePdf}>
-                  <FileText className="mr-2 size-4" /> Print Bill
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={previewTransportBill}>
-                  <Truck className="mr-2 size-4" /> Print Transport Bill
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={previewOriginalBill}>
-                  <ReceiptText className="mr-2 size-4" /> Print Original Bill
-                </DropdownMenuItem>
+                {inv.isGst ? (
+                  <DropdownMenuItem onClick={previewInvoicePdf}>
+                    <FileText className="mr-2 size-4" /> Print Tax Invoice
+                  </DropdownMenuItem>
+                ) : (
+                  <>
+                    <DropdownMenuItem onClick={previewTransportBill}>
+                      <Truck className="mr-2 size-4" /> Print Transport Bill
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={previewOriginalBill}>
+                      <ReceiptText className="mr-2 size-4" /> Print Original Bill
+                    </DropdownMenuItem>
+                  </>
+                )}
                 <DropdownMenuItem
                   onClick={() => setCloseSaleOpen(true)}
                   disabled={inv.status === 'PAID' || isCancelled}

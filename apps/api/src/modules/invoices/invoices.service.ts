@@ -1,8 +1,9 @@
+import { Prisma } from '@prisma/client'
 import { invoicesRepository } from './invoices.repository'
 import { brokersRepository } from '../brokers/brokers.repository'
 import { customersRepository } from '../customers/customers.repository'
 import { settingsService } from '../settings/settings.service'
-import { ForbiddenError, NotFoundError, ValidationError } from '#/lib/errors'
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '#/lib/errors'
 import {
   assertRecordAccess,
   isRecordScoped,
@@ -91,9 +92,10 @@ function calculateTotals(data: {
   const transportAmount = round2(data.transport?.amount ?? 0)
   const totalBeforeTax = round2(subtotal + loadingAmount + transportAmount)
 
+  // GST applies to the product value only; loading and transport are not taxed.
   const gstPercent = data.isGst ? (data.gstPercent ?? 18) : 0
   const taxableAmount = data.isGst
-    ? round2(data.isHalfGst ? totalBeforeTax / 2 : totalBeforeTax)
+    ? round2(data.isHalfGst ? subtotal / 2 : subtotal)
     : 0
   const cgstAmount = round2((taxableAmount * gstPercent) / 200)
   const sgstAmount = round2((taxableAmount * gstPercent) / 200)
@@ -141,6 +143,7 @@ export const invoicesService = {
 
   async create(data: {
     customerId: number
+    invoiceNumber?: string
     invoiceDate?: string
     dueDate?: string
     invoiceType?: 'normal' | 'gst'
@@ -231,7 +234,22 @@ export const invoicesService = {
       })),
     }
 
-    const invoice = await invoicesRepository.createWithNextNumber(invoiceData, invoiceType)
+    const invoice = await (async () => {
+      const customInvoiceNumber = data.invoiceNumber?.trim() || undefined
+      if (customInvoiceNumber && customInvoiceNumber.length > 50) {
+        throw new ValidationError('Invoice number must be 50 characters or fewer')
+      }
+      try {
+        return customInvoiceNumber
+          ? await invoicesRepository.createWithNumber(invoiceData, customInvoiceNumber)
+          : await invoicesRepository.createWithNextNumber(invoiceData, invoiceType)
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          throw new ConflictError(`Invoice number "${customInvoiceNumber ?? ''}" is already in use`)
+        }
+        throw err
+      }
+    })()
 
     if (totals.receivedAmount > 0) {
       await invoicesRepository.createPayment({
@@ -273,6 +291,7 @@ export const invoicesService = {
       // Structural fields are accepted by the shared validator but must not be
       // applied through this endpoint.
       customerId?: number
+      invoiceNumber?: string
       invoiceDate?: string
       invoiceType?: 'normal' | 'gst'
       gstNumber?: string
@@ -300,6 +319,7 @@ export const invoicesService = {
       data.items !== undefined ||
       data.transport !== undefined ||
       data.customerId !== undefined ||
+      data.invoiceNumber !== undefined ||
       data.invoiceDate !== undefined
     ) {
       throw new ForbiddenError('Editing saved invoice details requires admin access')
@@ -331,6 +351,7 @@ export const invoicesService = {
     id: number,
     data: {
       customerId?: number
+      invoiceNumber?: string
       invoiceDate?: string
       status?: string
       dueDate?: string
@@ -403,6 +424,15 @@ export const invoicesService = {
       dbData.invoiceType = nextType
       dbData.isGst = nextType === 'gst'
       if (nextType === 'normal') dbData.gstNumber = null
+    }
+    if (data.invoiceNumber !== undefined) {
+      const customNumber = data.invoiceNumber.trim()
+      if (customNumber && customNumber !== invoice.invoiceNumber) {
+        if (customNumber.length > 50) {
+          throw new ValidationError('Invoice number must be 50 characters or fewer')
+        }
+        dbData.invoiceNumber = customNumber
+      }
     }
     if (data.isHalfGst !== undefined) dbData.isHalfGst = data.isHalfGst
     if (data.gstNumber !== undefined) {
@@ -574,7 +604,14 @@ export const invoicesService = {
       dbData.accountId = data.accountId
     }
 
-    return invoicesRepository.update(id, dbData)
+    try {
+      return await invoicesRepository.update(id, dbData)
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictError(`Invoice number "${String(dbData.invoiceNumber ?? '')}" is already in use`)
+      }
+      throw err
+    }
   },
 
   async cancel(id: number, user: ScopedUser) {
