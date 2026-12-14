@@ -31,6 +31,7 @@ type InvoiceLine = {
   productId?: number
   productVariantId?: number
   name: string
+  hsnCode?: string
   unitId?: number
   unitCode?: string
   unitName?: string
@@ -48,6 +49,31 @@ const PAYMENT_METHODS = [
   { value: 'UPI', label: 'UPI' },
   { value: 'Account', label: 'Account' },
 ]
+
+const PAYMENT_METHOD_ACCOUNT_TYPES: Record<string, string> = {
+  Cash: 'CASH',
+  UPI: 'UPI',
+  Account: 'BANK_ACCOUNT',
+}
+
+const PAYMENT_METHOD_DEFAULT_ACCOUNT_NAMES: Record<string, string> = {
+  Cash: 'Vijay (In Hand)',
+  UPI: 'Vijay UPI',
+}
+
+function getDefaultPaymentAccount(
+  paymentMethod: string,
+  accounts: { id: number; name: string; type: string; ownerTag?: string | null }[],
+) {
+  const accountType = PAYMENT_METHOD_ACCOUNT_TYPES[paymentMethod]
+  if (!accountType) return undefined
+
+  const matchingAccounts = accounts.filter((account) => account.type === accountType)
+  const defaultName = PAYMENT_METHOD_DEFAULT_ACCOUNT_NAMES[paymentMethod]?.toLowerCase()
+  return matchingAccounts.find((account) => account.name.trim().toLowerCase() === defaultName)
+    ?? matchingAccounts.find((account) => account.ownerTag?.trim().toLowerCase() === 'vijay')
+    ?? matchingAccounts[0]
+}
 
 function round2(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100
@@ -133,6 +159,18 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const [remarks, setRemarks] = useState('')
   const [previewOpen, setPreviewOpen] = useState(false)
 
+  useEffect(() => {
+    if (isEditing || accountId || accounts.length === 0) return
+    const defaultAccount = getDefaultPaymentAccount(paymentMethod, accounts)
+    if (defaultAccount) setAccountId(String(defaultAccount.id))
+  }, [accountId, accounts, isEditing, paymentMethod])
+
+  function handlePaymentMethodChange(method: string) {
+    setPaymentMethod(method)
+    const defaultAccount = getDefaultPaymentAccount(method, accounts)
+    setAccountId(defaultAccount ? String(defaultAccount.id) : '')
+  }
+
   const isGst = invoiceType === 'gst'
   const numberingRes = useInvoiceNumbering()
   const nextNumber = useMemo(() => {
@@ -145,6 +183,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const [productSearch, setProductSearch] = useState('')
   const [manualProductId, setManualProductId] = useState('')
   const [manualName, setManualName] = useState('')
+  const [manualHsn, setManualHsn] = useState('')
   const [manualSlabs, setManualSlabs] = useState('')
   const [manualSqft, setManualSqft] = useState('')
   const [manualRate, setManualRate] = useState('')
@@ -299,6 +338,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
           productId: product?.id,
           productVariantId: variantId ?? undefined,
           name: item.description ?? product?.name ?? '',
+          hsnCode: item.hsnCode ?? product?.hsnCode ?? '',
           unitId: item.unitId ?? undefined,
           unitCode: item.unit?.code ?? '',
           unitName: item.unit?.name ?? '',
@@ -414,6 +454,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
           : undefined
         return {
           description: line.name,
+          hsnCode: line.hsnCode || undefined,
           qty: line.sqft,
           slabCount: line.slabCount,
           rate: line.rate,
@@ -478,6 +519,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   function resetManualForm() {
     setManualProductId('')
     setManualName('')
+    setManualHsn('')
     setManualSlabs('')
     setManualSqft('')
     setManualRate('')
@@ -489,6 +531,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     if (product) {
       setManualName(product.name)
       setManualRate(productRate(product) ? String(productRate(product)) : '')
+      setManualHsn(product.hsnCode ?? '')
     }
   }
 
@@ -507,6 +550,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
         productId: manualProductId ? Number(manualProductId) : undefined,
         ...variantUnits(product),
         name,
+        hsnCode: manualHsn.trim() || product?.hsnCode || undefined,
         slabCount: Number(manualSlabs) || 0,
         sqft,
         rate: Number(manualRate) || 0,
@@ -603,6 +647,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
         unitId: line.unitId,
         secondaryUnitId: line.secondaryUnitId,
         description: line.name,
+        hsnCode: line.hsnCode?.trim() || undefined,
         qty: line.sqft,
         slabCount: line.slabCount,
         isLoadingApplicable: line.isLoadingApplicable,
@@ -876,6 +921,15 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                   <TableRow key={line.key}>
                     <TableCell>
                       <div className="font-medium">{line.name}</div>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <label className="text-xs text-muted-foreground shrink-0">HSN</label>
+                        <Input
+                          value={line.hsnCode ?? ''}
+                          onChange={(e) => updateLine(line.key, { hsnCode: e.target.value })}
+                          placeholder="HSN code"
+                          className="h-7 w-28 text-xs font-mono"
+                        />
+                      </div>
                       <label className="mt-1 flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
                         <Checkbox
                           checked={line.isLoadingApplicable}
@@ -1164,7 +1218,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Payment Method</Label>
-                <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                <Select value={paymentMethod} onValueChange={handlePaymentMethodChange}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -1189,6 +1243,9 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground">
+                  Auto-selected by payment method. Change it if needed.
+                </p>
               </div>
             </div>
             <div className="flex justify-between border-t pt-2 text-sm">
@@ -1353,9 +1410,15 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                 </PopoverContent>
               </Popover>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Product Name</Label>
-              <Input value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="Product / granite name" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Product Name</Label>
+                <Input value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="Product / granite name" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">HSN Code (optional)</Label>
+                <Input value={manualHsn} onChange={(e) => setManualHsn(e.target.value)} placeholder="e.g. 6802" />
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">

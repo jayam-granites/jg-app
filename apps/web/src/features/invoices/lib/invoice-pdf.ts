@@ -405,10 +405,6 @@ async function drawInvoicePaymentAndSummary(
   return y + panelHeight
 }
 
-function itemHsn(item: any): string {
-  return item?.productVariant?.product?.hsnCode || item?.hsnCode || '-'
-}
-
 type InvoiceUnit = { code?: string | null; name?: string | null } | null | undefined
 
 const STANDARD_UNIT_SHORT_NAMES: Record<string, { singular: string; plural: string }> = {
@@ -469,6 +465,11 @@ function formatInvoiceUnitQuantity(value: number | string | null | undefined, un
 function itemSecondaryUnitQuantity(item: any): string {
   if (!item.slabCount || (!item.secondaryUnitId && item.unitId)) return '—'
   return formatInvoiceUnitQuantity(item.slabCount, item.secondaryUnit, 0)
+}
+
+function itemHsn(item: any): string {
+  const code = String(item?.hsnCode ?? item?.productVariant?.product?.hsnCode ?? '').trim()
+  return code || '—'
 }
 
 const GRANITE_FINISHES: { pattern: RegExp; label: string }[] = [
@@ -602,7 +603,7 @@ export async function buildInvoicePdf(inv: any): Promise<jsPDF> {
     body: items.map((item: any, index: number) => [
       index + 1,
       taxInvoiceDescription(item),
-      itemHsn(item) === '-' ? '—' : itemHsn(item),
+      itemHsn(item),
       formatInvoiceUnitQuantity(item.qty, item.unit, 2),
       itemSecondaryUnitQuantity(item),
       Number(item.rate ?? 0).toFixed(2),
@@ -673,29 +674,50 @@ async function buildAdjustedBill(inv: any, mode: 'transport' | 'original'): Prom
     subtotal + loadingAmount + transportAmount + totalTaxAmount + roundOffAmount,
   )
 
+  const showHsn = mode === 'transport'
   autoTable(doc, {
     startY: infoY + infoHeight + 5,
-    head: [['S.No', 'Description of Goods', 'HSN Code', 'Unit', 'Secondary Unit', 'Rate (Rs.)', 'Amount (Rs.)']],
-    body: items.map((item: any, index: number) => [
-      index + 1,
-      descriptions[index],
-      itemHsn(item),
-      formatInvoiceUnitQuantity(item.qty, item.unit, 2),
-      itemSecondaryUnitQuantity(item),
-      rates[index].toFixed(2),
-      round2(Number(item.qty ?? 0) * rates[index]).toFixed(2),
-    ]),
+    head: [showHsn
+      ? ['S.No', 'Description of Goods', 'HSN Code', 'Unit', 'Secondary Unit', 'Rate (Rs.)', 'Amount (Rs.)']
+      : ['S.No', 'Description of Goods', 'Unit', 'Secondary Unit', 'Rate (Rs.)', 'Amount (Rs.)']],
+    body: items.map((item: any, index: number) => showHsn
+      ? [
+          index + 1,
+          descriptions[index],
+          itemHsn(item),
+          formatInvoiceUnitQuantity(item.qty, item.unit, 2),
+          itemSecondaryUnitQuantity(item),
+          rates[index].toFixed(2),
+          round2(Number(item.qty ?? 0) * rates[index]).toFixed(2),
+        ]
+      : [
+          index + 1,
+          descriptions[index],
+          formatInvoiceUnitQuantity(item.qty, item.unit, 2),
+          itemSecondaryUnitQuantity(item),
+          rates[index].toFixed(2),
+          round2(Number(item.qty ?? 0) * rates[index]).toFixed(2),
+        ]),
     ...tableStyles,
     margin: { top: 20, left: MARGIN, right: MARGIN, bottom: 16 },
-    columnStyles: {
-      0: { cellWidth: 12, halign: 'center' },
-      1: { cellWidth: 50 },
-      2: { cellWidth: 16, halign: 'center' },
-      3: { cellWidth: 34, halign: 'right' },
-      4: { cellWidth: 32, halign: 'right' },
-      5: { cellWidth: 21, halign: 'right' },
-      6: { cellWidth: 25, halign: 'right' },
-    },
+    columnStyles: showHsn
+      ? {
+          0: { cellWidth: 12, halign: 'center' },
+          1: { cellWidth: 50 },
+          2: { cellWidth: 16, halign: 'center' },
+          3: { cellWidth: 34, halign: 'right' },
+          4: { cellWidth: 32, halign: 'right' },
+          5: { cellWidth: 21, halign: 'right' },
+          6: { cellWidth: 25, halign: 'right' },
+        }
+      : {
+          0: { cellWidth: 12, halign: 'center' },
+          1: { cellWidth: 66 },
+          2: { cellWidth: 34, halign: 'right' },
+          3: { cellWidth: 32, halign: 'right' },
+          4: { cellWidth: 21, halign: 'right' },
+          5: { cellWidth: 25, halign: 'right' },
+        },
   })
 
   let y = (doc as any).lastAutoTable.finalY + 5

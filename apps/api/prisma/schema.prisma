@@ -1193,6 +1193,8 @@ model InvoiceItem {
 
   description String?
 
+  hsnCode String? @map("hsn_code")
+
   unitId Int? @map("unit_id")
 
   secondaryUnitId Int? @map("secondary_unit_id")

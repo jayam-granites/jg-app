@@ -16,6 +16,7 @@ type InvoiceItemInput = {
   itemType?: string
   productVariantId?: number
   description?: string
+  hsnCode?: string
   unitId?: number
   secondaryUnitId?: number
   qty: number
@@ -532,6 +533,7 @@ export const invoicesService = {
           itemType: (item.itemType ?? 'PRODUCT') as any,
           productVariantId: item.productVariantId ?? null,
           description: item.description ?? null,
+          hsnCode: item.hsnCode ?? null,
           unitId: item.unitId ?? null,
           secondaryUnitId: item.secondaryUnitId ?? null,
           qty: item.qty,

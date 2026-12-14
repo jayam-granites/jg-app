@@ -6,6 +6,7 @@ export const InvoiceItemSchema = object({
   inventoryBatchId: optional(number()),
   inventorySlabId: optional(number()),
   description: optional(string()),
+  hsnCode: optional(string()),
   unitId: optional(number()),
   secondaryUnitId: optional(number()),
   qty: number('Qty is required'),
@@ -25,6 +26,7 @@ export type InvoiceItemFormData = {
   inventoryBatchId?: number
   inventorySlabId?: number
   description?: string
+  hsnCode?: string
   unitId?: number
   secondaryUnitId?: number
   qty: number
