@@ -66,23 +66,23 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { label: 'Attributes', to: '/attributes', icon: ListChecks, permission: 'catalog:read' },
       { label: 'Units', to: '/units', icon: Ruler, permission: 'catalog:read' },
       { label: 'Stock', to: '/inventory', icon: Warehouse, permission: 'catalog:read' },
-      { label: 'Stock Valuation', to: '/inventory/valuation', icon: TrendingUp, permission: 'accounting:read' },
+      { label: 'Stock Valuation', to: '/inventory/valuation', icon: TrendingUp, permission: 'accounting:export' },
     ],
   },
   {
     label: 'Finance',
     items: [
-      { label: 'Expenses', to: '/expenses', icon: Wallet, permission: 'accounting:read' },
-      { label: 'Schedules', to: '/expense-schedules', icon: CalendarClock, permission: 'accounting:read' },
-      { label: 'Accounts', to: '/accounts', icon: CreditCard, permission: 'accounting:read' },
+      { label: 'Expenses', to: '/expenses', icon: Wallet, permission: 'accounting:write' },
+      { label: 'Schedules', to: '/expense-schedules', icon: CalendarClock, permission: 'accounting:write' },
+      { label: 'Accounts', to: '/accounts', icon: CreditCard, permission: 'accounting:export' },
     ],
   },
   {
     label: 'Purchase',
     items: [
-      { label: 'Purchase Orders', to: '/purchase/orders', icon: ClipboardList, permission: 'accounting:read' },
-      { label: 'Purchase Receipts', to: '/purchase/receipts', icon: Receipt, permission: 'accounting:read' },
-      { label: 'Suppliers', to: '/suppliers', icon: Building2, permission: 'accounting:read' },
+      { label: 'Purchase Orders', to: '/purchase/orders', icon: ClipboardList, permission: 'accounting:export' },
+      { label: 'Purchase Receipts', to: '/purchase/receipts', icon: Receipt, permission: 'accounting:export' },
+      { label: 'Suppliers', to: '/suppliers', icon: Building2, permission: 'accounting:write' },
       { label: 'Brokers', to: '/brokers', icon: HandCoins, permission: 'invoices:read' },
       { label: 'Transport', to: '/transport', icon: Truck, permission: 'invoices:read' },
     ],
@@ -90,11 +90,11 @@ const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: 'Reports',
     items: [
-      { label: 'Sales Summary', to: '/reports/sales', icon: BarChart3, permission: 'accounting:read' },
-      { label: 'Daily Margin & Profit %', to: '/reports/daily-margin', icon: TrendingUp, permission: 'accounting:read' },
-      { label: 'Top 10 High-Margin Sales', to: '/reports/top-margin', icon: Trophy, permission: 'accounting:read' },
-      { label: 'Top 10 High-Frequency Sales', to: '/reports/top-frequency', icon: Flame, permission: 'accounting:read' },
-      { label: 'Sales & Profit Overview', to: '/reports/overview', icon: LayoutDashboard, permission: 'accounting:read' },
+      { label: 'Sales Summary', to: '/reports/sales', icon: BarChart3, permission: 'accounting:export' },
+      { label: 'Daily Margin & Profit %', to: '/reports/daily-margin', icon: TrendingUp, permission: 'accounting:export' },
+      { label: 'Top 10 High-Margin Sales', to: '/reports/top-margin', icon: Trophy, permission: 'accounting:export' },
+      { label: 'Top 10 High-Frequency Sales', to: '/reports/top-frequency', icon: Flame, permission: 'accounting:export' },
+      { label: 'Sales & Profit Overview', to: '/reports/overview', icon: LayoutDashboard, permission: 'accounting:export' },
     ],
   },
   {

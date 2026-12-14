@@ -58,7 +58,7 @@ const api = new Hono<AuthEnvironment>()
   .use('/users/*', requirePermission('users:manage'))
   .use('/settings/*', requirePermission('settings:manage'))
   .use('/dashboard/*', requirePermission('dashboard:read'))
-  .use('/reports/*', requirePermission('accounting:read'))
+  .use('/reports/*', requirePermission('accounting:export'))
   .use('/enquiries/*', readWrite('orders:read', 'orders:write'))
   .use('/enquiries/:id/follow-ups', requirePermission('orders:write'))
   .use('/tasks/*', readWrite('orders:read', 'orders:write'))
@@ -85,20 +85,21 @@ const api = new Hono<AuthEnvironment>()
   // Sale can read stock levels but not mutating catalog cost data.
   .use('/products/*', readWrite('catalog:read', 'catalog:write'))
   .use('/masters/*', readWrite('catalog:read', 'catalog:write'))
-  .use('/suppliers/*', readWrite('accounting:read', 'accounting:write'))
-  .use('/expenses/*', readWrite('accounting:read', 'accounting:write'))
-  .use('/usage-logs/*', readWrite('accounting:read', 'accounting:write'))
-  .use('/expense-schedules/*', readWrite('accounting:read', 'accounting:write'))
-  .use('/purchase-orders/*', readWrite('accounting:read', 'accounting:write'))
-  .use('/purchase-receipts/*', readWrite('accounting:read', 'accounting:write'))
+  .use('/suppliers/*', readWrite('accounting:write', 'accounting:write'))
+  .use('/expenses/*', readWrite('accounting:write', 'accounting:write'))
+  .use('/usage-logs/*', readWrite('accounting:write', 'accounting:write'))
+  .use('/expense-schedules/*', readWrite('accounting:write', 'accounting:write'))
+  .use('/purchase-orders/*', requirePermission('accounting:export'))
+  .use('/purchase-receipts/*', requirePermission('accounting:export'))
+  .use('/inventory/valuation', requirePermission('accounting:export'))
   .use('/inventory/*', readWrite(['catalog:read', 'accounting:read'], 'accounting:write'))
-  // Account statements are reports; the plain account list is readable for billing selection.
-  .use('/accounts/:id/statement', requirePermission('accounting:read'))
+  // Account statements are restricted; the plain account list stays readable for billing selection.
+  .use('/accounts/:id/statement', requirePermission('accounting:export'))
   .use('/accounts/*', requireRoutePermissions({
     GET: 'invoices:read',
-    POST: 'accounting:write',
-    PUT: 'accounting:write',
-    DELETE: 'accounting:write',
+    POST: 'accounting:export',
+    PUT: 'accounting:export',
+    DELETE: 'accounting:export',
   }))
   .route('/users', userRoutes)
   .route('/products/import', productImportRoutes)

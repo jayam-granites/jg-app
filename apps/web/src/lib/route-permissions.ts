@@ -23,7 +23,7 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
   { prefix: '/invoices', permissions: ['invoices:read'] },
   { prefix: '/customers', permissions: ['customers:read'] },
   { prefix: '/qr-codes', permissions: ['invoices:read'] },
-  { prefix: '/reports', permissions: ['accounting:read'] },
+  { prefix: '/reports', permissions: ['accounting:export'] },
   { prefix: '/brokers', permissions: ['invoices:read'] },
   { prefix: '/transport', permissions: ['invoices:read'] },
   // Write-only catalog pages must not be reachable with read-only catalog access.
@@ -42,15 +42,18 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = [
   { prefix: '/price-search', permissions: ['catalog:read'] },
   // Valuation aggregates purchase cost; it must be checked before the plain
   // stock list because prefix matching uses the first matching route.
-  { prefix: '/inventory/valuation', permissions: ['accounting:read'] },
+  { prefix: '/inventory/valuation', permissions: ['accounting:export'] },
   // Creating stock mutates accounting data even though the list is catalog-readable.
   { prefix: '/inventory/create', permissions: ['accounting:write'], exact: true },
   { prefix: '/inventory', permissions: ['catalog:read'] },
-  { prefix: '/purchase', permissions: ['accounting:read'] },
-  { prefix: '/suppliers', permissions: ['accounting:read'] },
-  { prefix: '/expenses', permissions: ['accounting:read'] },
-  { prefix: '/expense-schedules', permissions: ['accounting:read'] },
-  { prefix: '/accounts', permissions: ['accounting:read'] },
+  // Purchase menu: brokers/transport/suppliers visible to Manager; PO/receipts remain admin+.
+  { prefix: '/purchase/orders', permissions: ['accounting:export'] },
+  { prefix: '/purchase/receipts', permissions: ['accounting:export'] },
+  { prefix: '/purchase', permissions: ['accounting:export'] },
+  { prefix: '/suppliers', permissions: ['accounting:write'] },
+  { prefix: '/expenses', permissions: ['accounting:write'] },
+  { prefix: '/expense-schedules', permissions: ['accounting:write'] },
+  { prefix: '/accounts', permissions: ['accounting:export'] },
   { prefix: '/users', permissions: ['users:manage'] },
   { prefix: '/settings', permissions: ['settings:manage'] },
   { prefix: '/profile', permissions: [] },

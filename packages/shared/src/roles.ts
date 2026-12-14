@@ -1,11 +1,11 @@
 /**
  * Canonical application roles.
  *
- * `super_admin`, `admin` and `sale` are the only roles the application
+ * `super_admin`, `admin`, `manager` and `sale` are the only roles the application
  * recognises. Legacy values that may still exist in older databases are
  * normalised by `normalizeRole` in `rbac.ts`.
  */
-export const ROLES = ['super_admin', 'admin', 'sale'] as const
+export const ROLES = ['super_admin', 'admin', 'manager', 'sale'] as const
 
 export type AppRole = (typeof ROLES)[number]
 
@@ -19,6 +19,7 @@ export function isAppRole(role: string | null | undefined): role is AppRole {
  */
 export const ROLE_HIERARCHY: Record<AppRole, number> = {
   sale: 10,
+  manager: 20,
   admin: 30,
   super_admin: 40,
 }

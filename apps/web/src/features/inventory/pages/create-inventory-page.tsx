@@ -12,6 +12,7 @@ import {
 } from '@/features/products/components/product-variant-combobox'
 import { useCreateInventoryBatch } from '../hooks/use-inventory'
 import { formatStockSummary, getStockMode, unitLabel } from '../inventory-stock'
+import { useAuth } from '@/providers/auth'
 
 type SlabEntry = {
   id: string
@@ -57,6 +58,8 @@ export function CreateInventoryPage() {
   const navigate = useNavigate()
   const { data: productsRes } = useProducts()
   const createBatch = useCreateInventoryBatch()
+  const { hasPermission } = useAuth()
+  const canViewLandingPrice = hasPermission('accounting:export')
 
   const variants: ProductVariantOption[] = useMemo(() => {
     const products = (productsRes as any)?.data ?? []
@@ -214,8 +217,11 @@ export function CreateInventoryPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!productVariantId || !buyingPrice || !landingPrice || !sellingPriceFrom || !sellingPriceTo) {
-      alert('Buying price, Landing price, Min price and Max price are required')
+    const effectiveLandingPrice = canViewLandingPrice ? landingPrice : buyingPrice
+    if (!productVariantId || !buyingPrice || !effectiveLandingPrice || !sellingPriceFrom || !sellingPriceTo) {
+      alert(canViewLandingPrice
+        ? 'Buying price, Landing price, Min price and Max price are required'
+        : 'Buying price, Min price and Max price are required')
       return
     }
 
@@ -254,7 +260,7 @@ export function CreateInventoryPage() {
       productVariantId: Number(productVariantId),
       batchNo: batchNo.trim() || undefined,
       buyingPrice: Number(buyingPrice),
-      landingPrice: Number(landingPrice),
+      landingPrice: Number(effectiveLandingPrice),
       sellingPriceFrom: Number(sellingPriceFrom),
       sellingPriceTo: Number(sellingPriceTo),
       remarks: remarks.trim() || undefined,
@@ -321,10 +327,12 @@ export function CreateInventoryPage() {
               <Label>Buying Price *</Label>
               <Input type="number" step="0.01" value={buyingPrice} onChange={(e) => setBuyingPrice(e.target.value)} />
             </div>
-            <div className="space-y-1">
-              <Label>Landing Price *</Label>
-              <Input type="number" step="0.01" value={landingPrice} onChange={(e) => setLandingPrice(e.target.value)} />
-            </div>
+            {canViewLandingPrice && (
+              <div className="space-y-1">
+                <Label>Landing Price *</Label>
+                <Input type="number" step="0.01" value={landingPrice} onChange={(e) => setLandingPrice(e.target.value)} />
+              </div>
+            )}
             <div className="space-y-1">
               <Label>Min Selling Price *</Label>
               <Input type="number" step="0.01" value={sellingPriceFrom} onChange={(e) => setSellingPriceFrom(e.target.value)} />

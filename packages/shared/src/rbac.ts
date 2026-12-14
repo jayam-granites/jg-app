@@ -60,6 +60,13 @@ export const authRoles = {
     accounting: ['read', 'write', 'export'],
     users: ['read', 'manage'],
   }),
+  manager: accessControl.newRole({
+    catalog: ['read', 'write'],
+    orders: ['read', 'write'],
+    invoices: ['read', 'write', 'manage'],
+    customers: ['read', 'write'],
+    accounting: ['read', 'write'],
+  }),
   sale: accessControl.newRole({
     catalog: ['read'],
     orders: ['read', 'write'],
@@ -78,12 +85,14 @@ function statementsToPermissions(statements: unknown): readonly Permission[] {
 export const ROLE_PERMISSIONS: Record<AppRole, readonly Permission[]> = {
   super_admin: statementsToPermissions(authRoles.super_admin.statements),
   admin: statementsToPermissions(authRoles.admin.statements),
+  manager: statementsToPermissions(authRoles.manager.statements),
   sale: statementsToPermissions(authRoles.sale.statements),
 }
 
 export const ROLE_LABELS: Record<AppRole, string> = {
   super_admin: 'Super admin',
   admin: 'Admin',
+  manager: 'Manager',
   sale: 'Sales',
 }
 
@@ -92,7 +101,6 @@ export const LEGACY_ROLE_ALIASES: Record<string, AppRole> = {
   superadmin: 'super_admin',
   'super-admin': 'super_admin',
   'super admin': 'super_admin',
-  manager: 'admin',
   sales: 'sale',
   salesperson: 'sale',
   'sales rep': 'sale',

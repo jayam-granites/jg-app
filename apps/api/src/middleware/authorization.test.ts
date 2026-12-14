@@ -89,6 +89,22 @@ describe('authorization middleware', () => {
     expect((await app.request('/expenses', { method: 'POST' })).status).toBe(403)
   })
 
+  it('blocks manager from export-only resources but allows accounting writes', async () => {
+    const app = createApp('manager')
+    app.use('/reports', requirePermission('accounting:export'))
+    app.use(
+      '/expenses',
+      requireRoutePermissions({ GET: 'accounting:write', POST: 'accounting:write' }),
+    )
+    app.get('/reports', (c) => c.json({ ok: true }))
+    app.get('/expenses', (c) => c.json({ ok: true }))
+    app.post('/expenses', (c) => c.json({ ok: true }))
+
+    expect((await app.request('/reports')).status).toBe(403)
+    expect((await app.request('/expenses')).status).toBe(200)
+    expect((await app.request('/expenses', { method: 'POST' })).status).toBe(200)
+  })
+
   it('strips nested cost and balance fields from sale responses', async () => {
     const app = createApp('sale')
     app.use('*', redactCostFields)

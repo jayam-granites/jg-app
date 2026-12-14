@@ -120,16 +120,34 @@ export function stripSensitiveFields(value: unknown): unknown {
   return value
 }
 
+function stripFields(value: unknown, fields: ReadonlySet<string>): unknown {
+  if (Array.isArray(value)) return value.map((item) => stripFields(item, fields))
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([key]) => !fields.has(key))
+        .map(([key, child]) => [key, stripFields(child, fields)]),
+    )
+  }
+  return value
+}
+
+const MANAGER_HIDDEN_FIELDS = new Set(['landingPrice'])
+
 /**
  * Sale users never receive cost, margin, profit or ledger fields. This is a
  * defence-in-depth layer on top of route permissions: some shared endpoints
  * (such as stock and invoice views) are intentionally readable by everyone.
+ * Manager can see operational cost data but not landing price.
  */
 export const redactCostFields = createMiddleware<AuthEnvironment>(async (c, next) => {
   await next()
 
   const user = c.get('user') as AuthenticatedUser | undefined
-  if (!user || hasPermission(user.role, 'accounting:read')) return
+  if (!user) return
+  const canReadAccounting = hasPermission(user.role, 'accounting:read')
+  const canExportAccounting = hasPermission(user.role, 'accounting:export')
+  if (canReadAccounting && canExportAccounting) return
 
   const response = c.res
   if (!response || response.status < 200 || response.status >= 300) return
@@ -142,9 +160,13 @@ export const redactCostFields = createMiddleware<AuthEnvironment>(async (c, next
     return
   }
 
+  const redacted = canReadAccounting
+    ? stripFields(payload, MANAGER_HIDDEN_FIELDS)
+    : stripSensitiveFields(payload)
+
   const headers = new Headers(response.headers)
   headers.delete('content-length')
-  c.res = new Response(JSON.stringify(stripSensitiveFields(payload)), {
+  c.res = new Response(JSON.stringify(redacted), {
     status: response.status,
     headers,
   })

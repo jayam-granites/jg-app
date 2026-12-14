@@ -56,6 +56,7 @@ export function InventoryListPage() {
   const { data: inventoryRes, isLoading } = useInventory()
   const { hasPermission } = useAuth()
   const canViewCosts = hasPermission('accounting:read')
+  const canViewLandingPrice = hasPermission('accounting:export')
   const canManage = hasPermission('accounting:write')
   const batches = inventoryRes?.data ?? []
 
@@ -157,7 +158,7 @@ export function InventoryListPage() {
           header: 'Stock (Secondary)',
           cell: ({ getValue }) => <span className="text-sm text-muted-foreground">{getValue() as string}</span>,
         },
-        ...(canViewCosts ? [landingPriceColumn] : []),
+        ...(canViewLandingPrice ? [landingPriceColumn] : []),
         {
           accessorKey: 'sellingPriceFrom',
           header: 'Min Selling Price',

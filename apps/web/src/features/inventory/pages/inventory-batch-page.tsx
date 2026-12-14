@@ -43,6 +43,7 @@ export function InventoryBatchPage() {
   const { hasPermission } = useAuth()
   const canManage = hasPermission('accounting:write')
   const canViewCosts = hasPermission('accounting:read')
+  const canViewLandingPrice = hasPermission('accounting:export')
   const batch = batchRes?.data
 
   const [priceDialogOpen, setPriceDialogOpen] = useState(false)
@@ -486,24 +487,24 @@ export function InventoryBatchPage() {
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-5">
         {canViewCosts && (
-          <>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold text-muted-foreground">Buying Price</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-lg font-medium">₹{Number(batch.buyingPrice).toLocaleString('en-IN')}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold text-muted-foreground">Landing Price</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-lg font-medium">₹{Number(batch.landingPrice).toLocaleString('en-IN')}</p>
-              </CardContent>
-            </Card>
-          </>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-semibold text-muted-foreground">Buying Price</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-lg font-medium">₹{Number(batch.buyingPrice).toLocaleString('en-IN')}</p>
+            </CardContent>
+          </Card>
+        )}
+        {canViewLandingPrice && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-semibold text-muted-foreground">Landing Price</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-lg font-medium">₹{Number(batch.landingPrice).toLocaleString('en-IN')}</p>
+            </CardContent>
+          </Card>
         )}
         <Card>
           <CardHeader>
@@ -949,18 +950,20 @@ export function InventoryBatchPage() {
                   onChange={(event) => setBuyingPriceInput(event.target.value)}
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="batch-landing-price">Landing cost (₹)</Label>
-                <Input
-                  id="batch-landing-price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  value={landingPriceInput}
-                  onChange={(event) => setLandingPriceInput(event.target.value)}
-                />
-              </div>
+              {canViewLandingPrice && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="batch-landing-price">Landing cost (₹)</Label>
+                  <Input
+                    id="batch-landing-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={landingPriceInput}
+                    onChange={(event) => setLandingPriceInput(event.target.value)}
+                  />
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label htmlFor="batch-min-selling-price">Min selling price (₹)</Label>
                 <Input

@@ -10,15 +10,15 @@ import {
 import { ROLES } from './roles'
 
 describe('RBAC roles', () => {
-  it('uses exactly super_admin, admin and sale', () => {
-    expect(ROLES).toEqual(['super_admin', 'admin', 'sale'])
+  it('uses exactly super_admin, admin, manager and sale', () => {
+    expect(ROLES).toEqual(['super_admin', 'admin', 'manager', 'sale'])
   })
 
   it('normalizes legacy role values', () => {
     expect(normalizeRole('super_admin')).toBe('super_admin')
     expect(normalizeRole('superadmin')).toBe('super_admin')
     expect(normalizeRole('admin')).toBe('admin')
-    expect(normalizeRole('manager')).toBe('admin')
+    expect(normalizeRole('manager')).toBe('manager')
     expect(normalizeRole('sale')).toBe('sale')
     expect(normalizeRole('sales')).toBe('sale')
     expect(normalizeRole('unknown')).toBeNull()
@@ -59,6 +59,30 @@ describe('RBAC permission boundaries', () => {
     expect(hasPermission('admin', 'users:manage')).toBe(true)
     expect(hasPermission('admin', 'settings:manage')).toBe(false)
     expect(hasPermission('admin', 'audit:read')).toBe(false)
+  })
+
+  it('grants manager operational access without reports/accounts/settings', () => {
+    const manager = new Set(ROLE_PERMISSIONS.manager)
+    expect(manager).toEqual(
+      new Set([
+        'catalog:read',
+        'catalog:write',
+        'orders:read',
+        'orders:write',
+        'invoices:read',
+        'invoices:write',
+        'invoices:manage',
+        'customers:read',
+        'customers:write',
+        'accounting:read',
+        'accounting:write',
+      ]),
+    )
+    expect(hasPermission('manager', 'dashboard:read')).toBe(false)
+    expect(hasPermission('manager', 'accounting:export')).toBe(false)
+    expect(hasPermission('manager', 'users:manage')).toBe(false)
+    expect(hasPermission('manager', 'settings:manage')).toBe(false)
+    expect(hasPermission('manager', 'audit:read')).toBe(false)
   })
 
   it('grants super_admin every permission', () => {
