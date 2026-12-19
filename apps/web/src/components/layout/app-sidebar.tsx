@@ -73,7 +73,6 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     label: 'Finance',
     items: [
       { label: 'Expenses', to: '/expenses', icon: Wallet, permission: 'accounting:write' },
-      { label: 'Schedules', to: '/expense-schedules', icon: CalendarClock, permission: 'accounting:write' },
       { label: 'Accounts', to: '/accounts', icon: CreditCard, permission: 'accounting:export' },
     ],
   },

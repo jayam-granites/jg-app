@@ -8,6 +8,13 @@ export const expensesRoutes = new Hono()
     const expenses = await expensesService.getAll()
     return c.json({ data: expenses })
   })
+  .get('/summary', async (c) => {
+    const summary = await expensesService.getSummary(
+      c.req.query('from'),
+      c.req.query('to'),
+    )
+    return c.json({ data: summary })
+  })
   .get('/:id', async (c) => {
     const id = Number(c.req.param('id'))
     const expense = await expensesService.getById(id)

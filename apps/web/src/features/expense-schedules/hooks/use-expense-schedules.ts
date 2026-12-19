@@ -4,24 +4,26 @@ import type { CreateExpenseScheduleFormData, UpdateExpenseScheduleFormData } fro
 
 const api = client as any
 
+export type ExpenseScheduleRecord = {
+  id: number
+  title: string
+  categoryId: number
+  frequency: string
+  amount: number | null
+  startDate: string
+  endDate: string | null
+  intervalDays: number | null
+  remarks: string | null
+  isActive: boolean
+  category: { id: number; name: string }
+}
+
 export function useExpenseSchedules() {
   return useQuery({
     queryKey: ['expense-schedules'],
     queryFn: () =>
       api.api['expense-schedules'].$get().then((r: Response) => r.json()) as Promise<{
-        data: {
-          id: number
-          title: string
-          categoryId: number
-          frequency: string
-          amount: number | null
-          startDate: string
-          endDate: string | null
-          intervalDays: number | null
-          remarks: string | null
-          isActive: boolean
-          category: { id: number; name: string }
-        }[]
+        data: ExpenseScheduleRecord[]
       }>,
   })
 }
@@ -67,6 +69,26 @@ export function useUpdateExpenseSchedule() {
           if (text) message = text
         }
         throw new Error(message)
+      }
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['expense-schedules'] })
+    },
+  })
+}
+
+export function useDeleteExpenseSchedule() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const response = await api.api['expense-schedules'][':id'].$delete({
+        param: { id: String(id) },
+      }) as Response
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: { message?: string } } | null
+        throw new Error(body?.error?.message || 'Failed to remove expense schedule')
       }
       return response.json()
     },

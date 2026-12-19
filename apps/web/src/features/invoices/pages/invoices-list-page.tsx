@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Ban, CheckCircle2, Download, Eye, FileText, Pencil, Plus, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet } from 'lucide-react'
+import { Ban, CalendarRange, CheckCircle2, Download, Eye, FileText, Pencil, Plus, ReceiptText, Sparkles, Trash2, Truck, Users, Wallet, X } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction, DataTableBulkAction } from '@/shared/components/data-table'
@@ -9,6 +9,8 @@ import { useInvoices, useCancelInvoice, useDeleteInvoice, useInvoiceNumbering } 
 import { useLookupOptions, lookupOptionMap, optionColorClasses } from '@/features/masters/hooks/use-lookups'
 import { LOOKUP_GROUPS, nextInvoiceNumber } from '@jg-app/shared'
 import { formatDate } from '@/lib/date'
+import dayjs from '@/lib/dayjs'
+import { DatePicker } from '@/shared/components/date-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -35,12 +37,20 @@ type InvoiceRow = {
   createdAt: string
 }
 
+type DatePeriod = 'all' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom'
+
 function InvoicesListPage() {
   const navigate = useNavigate()
   const { hasPermission } = useAuth()
   const canViewInsights = hasPermission('accounting:read')
   const canEditInvoice = hasPermission('invoices:manage')
   const [invoiceTypeFilter, setInvoiceTypeFilter] = useState<'all' | 'gst' | 'normal'>('all')
+  const [period, setPeriod] = useState<DatePeriod>('all')
+  const [customFrom, setCustomFrom] = useState('')
+  const [customTo, setCustomTo] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState('all')
+  const [customerFilter, setCustomerFilter] = useState('all')
   const { data: invoicesRes, isLoading } = useInvoices(
     invoiceTypeFilter === 'all' ? undefined : invoiceTypeFilter,
   )
@@ -78,6 +88,56 @@ function InvoicesListPage() {
       createdAt: m.createdAt,
     }))
   }, [invoices])
+
+  const periodRange = useMemo(() => {
+    if (period === 'all') return null
+    const now = dayjs()
+    if (period === 'daily') return { start: now.startOf('day'), end: now.endOf('day') }
+    if (period === 'weekly') {
+      const start = now.startOf('day').subtract((now.day() + 6) % 7, 'day')
+      return { start, end: start.add(6, 'day').endOf('day') }
+    }
+    if (period === 'monthly') return { start: now.startOf('month'), end: now.endOf('month') }
+    if (period === 'yearly') return { start: now.startOf('year'), end: now.endOf('year') }
+    if (!customFrom && !customTo) return null
+    return {
+      start: customFrom ? dayjs(customFrom).startOf('day') : undefined,
+      end: customTo ? dayjs(customTo).endOf('day') : undefined,
+    }
+  }, [period, customFrom, customTo])
+
+  const statuses = useMemo(() => [...new Set(tableData.map((row) => row.status))].filter(Boolean).sort(), [tableData])
+  const paymentMethods = useMemo(
+    () => [...new Set(tableData.map((row) => row.paymentMethod).filter((value): value is string => Boolean(value)))].sort(),
+    [tableData],
+  )
+  const customers = useMemo(() => [...new Set(tableData.map((row) => row.customerName).filter((value) => value !== '—'))].sort(), [tableData])
+
+  const filteredTableData = useMemo(
+    () =>
+      tableData.filter((row) => {
+        const createdAt = dayjs(row.createdAt)
+        if (periodRange && createdAt.isValid()) {
+          if (periodRange.start && createdAt.isBefore(periodRange.start)) return false
+          if (periodRange.end && createdAt.isAfter(periodRange.end)) return false
+        }
+        if (statusFilter !== 'all' && row.status !== statusFilter) return false
+        if (paymentMethodFilter !== 'all' && (row.paymentMethod ?? '') !== paymentMethodFilter) return false
+        if (customerFilter !== 'all' && row.customerName !== customerFilter) return false
+        return true
+      }),
+    [tableData, periodRange, statusFilter, paymentMethodFilter, customerFilter],
+  )
+
+  const clearFilters = () => {
+    setInvoiceTypeFilter('all')
+    setPeriod('all')
+    setCustomFrom('')
+    setCustomTo('')
+    setStatusFilter('all')
+    setPaymentMethodFilter('all')
+    setCustomerFilter('all')
+  }
 
   const rowActions: DataTableRowAction<InvoiceRow>[] = useMemo(() => {
     const findInvoice = (item: InvoiceRow) => invoices.find((invoice: any) => invoice.id === item.id)
@@ -323,22 +383,84 @@ function InvoicesListPage() {
     >
       <DataTable
         columns={columns}
-        data={tableData}
+        data={filteredTableData}
         searchKey={{ id: 'customerName', placeholder: 'Search invoices...' }}
         toolbarChildren={
-          <Select
-            value={invoiceTypeFilter}
-            onValueChange={(value) => setInvoiceTypeFilter(value as 'all' | 'gst' | 'normal')}
-          >
-            <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Filter by invoice type">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="gst">GST Only</SelectItem>
-              <SelectItem value="normal">Normal Only</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={period} onValueChange={(value) => setPeriod(value as DatePeriod)}>
+              <SelectTrigger className="h-9 w-[150px] gap-2 rounded-lg text-xs font-medium" aria-label="Filter by date">
+                <CalendarRange className="size-3.5 text-muted-foreground" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All dates</SelectItem>
+                <SelectItem value="daily">Today</SelectItem>
+                <SelectItem value="weekly">This week</SelectItem>
+                <SelectItem value="monthly">This month</SelectItem>
+                <SelectItem value="yearly">This year</SelectItem>
+                <SelectItem value="custom">Custom range</SelectItem>
+              </SelectContent>
+            </Select>
+            {period === 'custom' && (
+              <>
+                <DatePicker value={customFrom} onChange={setCustomFrom} placeholder="From date" className="h-9 w-[150px]" />
+                <DatePicker value={customTo} onChange={setCustomTo} placeholder="To date" className="h-9 w-[150px]" />
+              </>
+            )}
+            <Select
+              value={invoiceTypeFilter}
+              onValueChange={(value) => setInvoiceTypeFilter(value as 'all' | 'gst' | 'normal')}
+            >
+              <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Filter by invoice type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All invoice types</SelectItem>
+                <SelectItem value="gst">GST only</SelectItem>
+                <SelectItem value="normal">Normal only</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Filter by status">
+                <SelectValue placeholder="All statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {statuses.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {statusMap.get(status)?.label ?? status}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={paymentMethodFilter} onValueChange={setPaymentMethodFilter}>
+              <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Filter by payment method">
+                <SelectValue placeholder="All payment methods" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All payment methods</SelectItem>
+                {paymentMethods.map((method) => (
+                  <SelectItem key={method} value={method}>{method}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={customerFilter} onValueChange={setCustomerFilter}>
+              <SelectTrigger className="h-9 w-[160px] text-xs" aria-label="Filter by customer">
+                <SelectValue placeholder="All customers" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All customers</SelectItem>
+                {customers.map((customer) => (
+                  <SelectItem key={customer} value={customer}>{customer}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {(period !== 'all' || invoiceTypeFilter !== 'all' || statusFilter !== 'all' || paymentMethodFilter !== 'all' || customerFilter !== 'all') && (
+              <Button type="button" variant="ghost" size="sm" onClick={clearFilters} className="h-9 text-xs text-muted-foreground">
+                Clear <X className="ml-1 size-3.5" />
+              </Button>
+            )}
+          </div>
         }
         rowActions={rowActions}
         bulkActions={bulkActions}

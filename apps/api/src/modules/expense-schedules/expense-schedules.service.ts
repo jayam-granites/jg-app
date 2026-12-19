@@ -5,6 +5,7 @@ import type { ExpenseFrequency } from '@prisma/client'
 import { env } from '#/config/env'
 import { prisma } from '#/lib/prisma'
 import { allocateNextExpenseNumber } from '../expenses/expense-number'
+import { synchronizeExpenseLedger } from '../expenses/expenses.service'
 import { dateInTimeZone, nextExpenseScheduleOccurrence } from './expense-schedule-dates'
 
 function assertScheduleDates(startDate: string, endDate?: string | null) {
@@ -115,6 +116,13 @@ export const expenseSchedulesService = {
     }
   },
 
+  /** Obsolete rules are deactivated so their generated expense history stays intact. */
+  async remove(id: number) {
+    const existing = await expenseSchedulesRepository.findById(id)
+    if (!existing) throw new ValidationError('Expense schedule not found')
+    return expenseSchedulesRepository.update(id, { isActive: false })
+  },
+
   async processDueSchedules(runAt = new Date()) {
     const throughDate = dateInTimeZone(runAt, env.expenseScheduleTimeZone)
     const schedules = await prisma.expenseSchedule.findMany({
@@ -154,7 +162,7 @@ export const expenseSchedulesService = {
           }
 
           const expenseNumber = await allocateNextExpenseNumber(tx, occurrenceDate)
-          await tx.expense.create({
+          const expense = await tx.expense.create({
             data: {
               expenseNumber,
               expenseDate: occurrenceDate,
@@ -163,11 +171,13 @@ export const expenseSchedulesService = {
               scheduleOccurrenceDate: occurrenceDate,
               amount: schedule.amount,
               remarks: schedule.remarks ?? `Generated from schedule: ${schedule.title}`,
+              sourceType: 'recurring',
               isPurchaseExpense: false,
               isPaid: false,
               isActive: true,
             },
           })
+          await synchronizeExpenseLedger(tx, expense)
           await tx.expenseSchedule.update({
             where: { id },
             data: { lastProcessedOccurrenceDate: occurrenceDate },

@@ -180,6 +180,8 @@ model Category {
 
   expenseSchedules ExpenseSchedule[]
 
+  usageItems UsageItem[]
+
   @@unique([parentId, name])
   @@map("categories")
 }
@@ -783,6 +785,14 @@ model Expense {
 
   isActive Boolean @default(true) @map("is_active")
 
+  /// direct | daily_settlement | recurring | invoice | purchase_receipt
+  sourceType String @default("direct") @map("source_type")
+
+  /// Amount actually paid; a null value means nothing has been paid yet.
+  paidAmount Decimal? @map("paid_amount") @db.Decimal(12, 2)
+
+  receiptUrl String? @map("receipt_url")
+
   createdAt DateTime @default(now()) @map("created_at")
 
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -801,12 +811,15 @@ model Expense {
 
   allocations ExpenseAllocation[]
 
+  settledUsageLogs UsageLog[]
+
   @@unique([expenseScheduleId, scheduleOccurrenceDate])
   @@unique([invoiceId, invoiceExpenseType])
   @@index([invoiceId])
   @@index([supplierId])
   @@index([transportProviderId])
   @@index([expenseDate, isActive, isPurchaseExpense])
+  @@index([sourceType])
   @@map("expenses")
 }
 
@@ -815,11 +828,18 @@ model UsageItem {
   name         String
   unit         String
   unitPrice    Decimal           @map("unit_price") @db.Decimal(12, 2)
+  categoryId   Int?              @map("category_id")
+  /// JSON map of UTC day-of-week numbers ("0" = Sun ... "6" = Sat) to rates.
+  dayOfWeekRates Json?           @map("day_of_week_rates")
+  /// DAILY | WEEKLY | MONTHLY | CUSTOM
+  billingCycle String?           @default("MONTHLY") @map("billing_cycle")
   frequency    UsageFrequency    @default(DAILY)
   trackingMode UsageTrackingMode @default(MORNING_EVENING) @map("tracking_mode")
   isActive     Boolean           @default(true) @map("is_active")
   createdAt    DateTime          @default(now()) @map("created_at")
   updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   logs UsageLog[]
 
@@ -834,12 +854,18 @@ model UsageLog {
   slot        String   @default("TOTAL")
   quantity    Int
   unitPrice   Decimal  @map("unit_price") @db.Decimal(12, 2)
+  isSettled   Boolean  @default(false) @map("is_settled")
+  settledExpenseId Int? @map("settled_expense_id")
+  note String?
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   item UsageItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
+  settledExpense Expense? @relation(fields: [settledExpenseId], references: [id], onDelete: SetNull)
+
   @@unique([itemId, periodStart, slot])
   @@index([periodStart])
+  @@index([itemId, isSettled, periodStart])
   @@map("usage_logs")
 }
 

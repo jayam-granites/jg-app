@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { client } from '@/lib/api'
+import type { ExpenseSummary } from '@jg-app/shared'
 import type { CreateExpenseFormData, UpdateExpenseFormData } from '@jg-app/validators'
 
 const api = client as any
@@ -25,8 +26,12 @@ export function useExpenses() {
           isPurchaseExpense: boolean
           isPaid: boolean
           paidDate: string | null
+          paidAmount: number | string | null
+          receiptUrl: string | null
+          sourceType: string
           isActive: boolean
           invoiceId: number | null
+          invoiceExpenseType: string | null
           category: { id: number; name: string }
           expenseSchedule: { id: number; title: string } | null
           invoice: { id: number; invoiceNumber: string } | null
@@ -34,6 +39,18 @@ export function useExpenses() {
           transportProvider: { id: number; name: string; mobile: string | null } | null
         }[]
       }>,
+  })
+}
+
+export type ExpenseRecord = NonNullable<Awaited<ReturnType<typeof useExpenses>>['data']>['data'][number]
+
+export function useExpenseSummary(from?: string, to?: string) {
+  return useQuery({
+    queryKey: ['expenses', 'summary', from ?? '', to ?? ''],
+    queryFn: () =>
+      api.api.expenses.summary.$get({
+        query: from && to ? { from, to } : {},
+      }).then((r: Response) => r.json()) as Promise<{ data: ExpenseSummary }>,
   })
 }
 

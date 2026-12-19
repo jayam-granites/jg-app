@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import type { CreateExpenseFormData, UpdateExpenseFormData } from '@jg-app/validators'
+import { getExpensePaymentStatus, getLedgerPaymentAmount } from '@jg-app/shared'
 import { prisma } from '#/lib/prisma'
 import { ValidationError } from '#/lib/errors'
 import { expensesRepository } from './expenses.repository'
@@ -8,9 +9,10 @@ import { allocateNextExpenseNumber } from './expense-number'
 type ExpensePaymentState = {
   id: number
   accountId: number | null
-  amount: Prisma.Decimal
+  amount: Prisma.Decimal | number
   isPaid: boolean
   paidDate: Date | null
+  paidAmount?: Prisma.Decimal | number | null
 }
 
 type InvoiceExpenseSyncInput = {
@@ -80,7 +82,7 @@ function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
-async function synchronizeExpenseLedger(
+export async function synchronizeExpenseLedger(
   tx: Prisma.TransactionClient,
   expense: ExpensePaymentState,
 ) {
@@ -98,8 +100,8 @@ async function synchronizeExpenseLedger(
     )
   }
 
-  const targetAccountId = expense.isPaid ? expense.accountId : null
-  const targetDebitAmount = targetAccountId == null ? 0 : round2(Number(expense.amount))
+  const targetAccountId = expense.isPaid || Number(expense.paidAmount ?? 0) > 0 ? expense.accountId : null
+  const targetDebitAmount = targetAccountId == null ? 0 : round2(getLedgerPaymentAmount(expense))
   const targetAmount = -targetDebitAmount
   const alreadySynchronized =
     (targetAccountId == null && [...netByAccount.values()].every((amount) => amount === 0)) ||
@@ -287,6 +289,68 @@ export const expensesService = {
     return expense
   },
 
+  /** Live KPI totals for the current (or requested) month, including unbilled daily logs. */
+  async getSummary(from?: string, to?: string) {
+    const now = new Date()
+    const defaultFrom = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+    const defaultTo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999))
+    const fromDate = from ? parseDate(from, 'From date') : defaultFrom
+    const parsedTo = to ? parseDate(to, 'To date') : defaultTo
+    const toDate = to ? new Date(parsedTo.getTime() + 86_399_999) : parsedTo
+
+    const [expenses, unbilledLogs] = await Promise.all([
+      prisma.expense.findMany({
+        where: {
+          expenseDate: { gte: fromDate, lte: toDate },
+          isPurchaseExpense: false,
+          isActive: true,
+        },
+        select: { amount: true, isPaid: true, paidAmount: true },
+      }),
+      prisma.usageLog.findMany({
+        where: { isSettled: false, item: { isActive: true } },
+        select: { quantity: true, unitPrice: true },
+      }),
+    ])
+
+    let totalSpent = 0
+    let paidTotal = 0
+    let partialTotal = 0
+    let pendingExpensesTotal = 0
+    for (const expense of expenses) {
+      const amount = Number(expense.amount)
+      const paid = Number(expense.paidAmount ?? 0)
+      const status = getExpensePaymentStatus({
+        isPaid: expense.isPaid,
+        amount,
+        paidAmount: expense.paidAmount,
+      })
+      totalSpent += amount
+      if (status === 'Paid') paidTotal += amount
+      else if (status === 'Partial') {
+        partialTotal += paid
+        pendingExpensesTotal += amount - paid
+      } else pendingExpensesTotal += amount
+    }
+
+    const accruedUnbilledTotal = unbilledLogs.reduce(
+      (sum, log) => sum + log.quantity * Number(log.unitPrice),
+      0,
+    )
+
+    return {
+      from: fromDate.toISOString().slice(0, 10),
+      to: parsedTo.toISOString().slice(0, 10),
+      totalSpent: round2(totalSpent),
+      expenseCount: expenses.length,
+      paidTotal: round2(paidTotal),
+      partialTotal: round2(partialTotal),
+      pendingExpensesTotal: round2(pendingExpensesTotal),
+      accruedUnbilledTotal: round2(accruedUnbilledTotal),
+      pendingTotal: round2(pendingExpensesTotal + accruedUnbilledTotal),
+    }
+  },
+
   async create(data: CreateExpenseFormData) {
     validateDateRange(data.fromDate, data.toDate)
     const expenseDate = parseDate(data.expenseDate, 'Expense date')
@@ -321,6 +385,9 @@ export const expensesService = {
           isPurchaseExpense: data.isPurchaseExpense ?? false,
           isPaid,
           paidDate,
+          paidAmount: data.isPaid === false ? null : data.paidAmount ?? null,
+          receiptUrl: data.receiptUrl,
+          sourceType: 'direct',
           isActive: data.isActive ?? true,
         },
       })
@@ -378,6 +445,7 @@ export const expensesService = {
             : data.isPaid === true
               ? new Date()
               : existing.paidDate
+      const paidAmount = data.isPaid === false ? null : data.paidAmount
       const updated = await tx.expense.update({
         where: { id },
         data: {
@@ -397,6 +465,8 @@ export const expensesService = {
           ...(data.isPurchaseExpense !== undefined && { isPurchaseExpense: data.isPurchaseExpense }),
           ...(data.isPaid !== undefined && { isPaid: data.isPaid }),
           ...(data.isPaid !== undefined || data.paidDate !== undefined ? { paidDate } : {}),
+          ...(paidAmount !== undefined && { paidAmount }),
+          ...(data.receiptUrl !== undefined && { receiptUrl: data.receiptUrl }),
           ...(data.isActive !== undefined && { isActive: data.isActive }),
         },
       })

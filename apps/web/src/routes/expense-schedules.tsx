@@ -1,6 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { ExpenseSchedulesPage } from '@/features/expense-schedules/pages/expense-schedules-page'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+// Recurring rules now live in the unified Expenses module.
 export const Route = createFileRoute('/expense-schedules')({
-  component: ExpenseSchedulesPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/expenses', search: { tab: 'recurring' } })
+  },
 })

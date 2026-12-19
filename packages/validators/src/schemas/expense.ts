@@ -3,6 +3,7 @@ import {
   check,
   integer,
   isoDate,
+  maxLength,
   maxValue,
   minValue,
   nullable,
@@ -21,6 +22,20 @@ const positiveAmount = pipe(
   check((value) => Math.round(value * 100) / 100 === value, 'Amount can have at most 2 decimal places'),
 )
 const expenseDate = pipe(string(), isoDate('Enter a valid date'))
+const paidAmount = pipe(
+  number(),
+  minValue(0, 'Paid amount cannot be negative'),
+  maxValue(9_999_999_999.99, 'Paid amount exceeds the supported limit'),
+  check((value) => Math.round(value * 100) / 100 === value, 'Paid amount can have at most 2 decimal places'),
+)
+const receiptUrl = pipe(
+  string(),
+  maxLength(8_000_000, 'Receipt attachment is too large'),
+  check(
+    (value) => /^(https?:\/\/|data:(image|application\/pdf)\/[^;,]+;base64,)/.test(value),
+    'Receipt must be an image, PDF or URL',
+  ),
+)
 
 export const CreateExpenseSchema = object({
   expenseDate,
@@ -37,6 +52,8 @@ export const CreateExpenseSchema = object({
   isPurchaseExpense: optional(boolean()),
   isPaid: optional(boolean()),
   paidDate: optional(nullable(string())),
+  paidAmount: optional(nullable(paidAmount)),
+  receiptUrl: optional(receiptUrl),
   isActive: optional(boolean()),
 })
 
@@ -55,6 +72,8 @@ export type CreateExpenseFormData = {
   isPurchaseExpense?: boolean
   isPaid?: boolean
   paidDate?: string | null
+  paidAmount?: number | null
+  receiptUrl?: string
   isActive?: boolean
 }
 
@@ -73,6 +92,8 @@ export const UpdateExpenseSchema = object({
   isPurchaseExpense: optional(boolean()),
   isPaid: optional(boolean()),
   paidDate: optional(nullable(string())),
+  paidAmount: optional(nullable(paidAmount)),
+  receiptUrl: optional(receiptUrl),
   isActive: optional(boolean()),
 })
 
@@ -91,5 +112,38 @@ export type UpdateExpenseFormData = {
   isPurchaseExpense?: boolean
   isPaid?: boolean
   paidDate?: string | null
+  paidAmount?: number | null
+  receiptUrl?: string
   isActive?: boolean
+}
+
+/** Transactional bridge from a daily-log settlement into the expenses ledger. */
+export const SettleUsageLogsSchema = object({
+  itemId: positiveId,
+  fromDate: expenseDate,
+  toDate: expenseDate,
+  categoryId: optional(positiveId),
+  settledAmount: positiveAmount,
+  paidAmount: optional(nullable(paidAmount)),
+  paymentMode: optional(string()),
+  accountId: optional(positiveId),
+  referenceNumber: optional(string()),
+  receiptUrl: optional(receiptUrl),
+  isPaid: boolean(),
+  notes: optional(string()),
+})
+
+export type SettleUsageLogsFormData = {
+  itemId: number
+  fromDate: string
+  toDate: string
+  categoryId?: number
+  settledAmount: number
+  paidAmount?: number | null
+  paymentMode?: string
+  accountId?: number
+  referenceNumber?: string
+  receiptUrl?: string
+  isPaid: boolean
+  notes?: string
 }
