@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Card } from '@/components/ui/card'
 import { InvoiceInsightDrawer } from '@/features/reports/components/insight-drawer'
 import { useAuth } from '@/providers/auth'
+import { hasAnyRole, normalizeRole } from '@jg-app/shared'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,8 +38,9 @@ function round2(value: number) {
 export function ViewInvoicePage() {
   const { id } = useParams({ from: '/invoices/$id' })
   const navigate = useNavigate()
-  const { hasPermission } = useAuth()
-  const canViewInsights = hasPermission('accounting:read')
+  const { user, hasPermission } = useAuth()
+  const role = normalizeRole(user?.role)
+  const canViewInsights = role ? hasAnyRole(role, ['super_admin', 'admin']) : false
   const canEditInvoice = hasPermission('invoices:manage')
   const { data: res, isLoading } = useInvoice(Number(id))
   const { data: numberingRes, isError: numberingError } = useInvoiceNumbering()

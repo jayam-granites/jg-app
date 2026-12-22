@@ -408,10 +408,19 @@ export const expensesService = {
         existing.invoiceId != null &&
         Object.entries(data).some(([field, value]) => {
           if (value === undefined) return false
-          return !['isPaid', 'paidDate', 'paymentMode', 'accountId'].includes(field)
+          return ![
+            'isPaid',
+            'paidDate',
+            'paidAmount',
+            'paymentMode',
+            'accountId',
+            'receiptUrl',
+          ].includes(field)
         })
       ) {
-        throw new ValidationError('Invoice-generated expenses must be changed through their invoice')
+        throw new ValidationError(
+          'Invoice-managed expenses only allow payment and receipt updates',
+        )
       }
 
       const fromDate =

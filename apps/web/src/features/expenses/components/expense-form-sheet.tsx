@@ -203,13 +203,20 @@ export function ExpenseFormSheet({
       referenceNumber: referenceNumber.trim() || undefined,
     }
 
-    // Invoice-linked rows only accept payment fields, enforced by the API too.
+    // Invoice-linked rows: only payment + receipt can be updated (amount/category/date/reference managed by invoice).
     const payload = isInvoiceLinked
       ? {
           isPaid: paymentStatus === 'Paid',
           paidDate: paymentStatus === 'Paid' ? new Date().toISOString() : null,
+          paidAmount:
+            paymentStatus === 'Paid'
+              ? numericAmount
+              : paymentStatus === 'Partial'
+                ? numericPaidAmount
+                : null,
           paymentMode: paymentMode.trim() || undefined,
           accountId: accountId ? Number(accountId) : undefined,
+          receiptUrl: receiptUrl ?? undefined,
         }
       : {
           ...base,
@@ -264,7 +271,7 @@ export function ExpenseFormSheet({
         <SheetHeader className="text-left">
           <SheetTitle className="text-xl font-semibold">{isEditing ? 'Edit expense' : 'Log an expense'}</SheetTitle>
           {isInvoiceLinked && (
-            <p className="text-xs text-muted-foreground">Managed by invoice — only payment details can be changed.</p>
+            <p className="text-xs text-muted-foreground">Managed by invoice — amount/category/date are locked, but you can update payment, receipt, reference, and remarks.</p>
           )}
         </SheetHeader>
 
@@ -318,15 +325,9 @@ export function ExpenseFormSheet({
                 <Input id="form-expense-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="e.g. Electricity bill" />
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="form-expense-payee">Vendor / Payee <span className="font-normal text-muted-foreground">(optional)</span></Label>
-                  <Input id="form-expense-payee" value={payee} onChange={(event) => setPayee(event.target.value)} placeholder="Vendor name" />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="form-expense-bill">Invoice / Bill No <span className="font-normal text-muted-foreground">(optional)</span></Label>
-                  <Input id="form-expense-bill" value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} placeholder="Bill or invoice number" />
-                </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="form-expense-payee">Vendor / Payee <span className="font-normal text-muted-foreground">(optional)</span></Label>
+                <Input id="form-expense-payee" value={payee} onChange={(event) => setPayee(event.target.value)} placeholder="Vendor name" />
               </div>
 
               <div className="flex flex-col gap-1.5">
@@ -411,36 +412,44 @@ export function ExpenseFormSheet({
             </div>
           )}
 
+          <div className="grid gap-4 sm:grid-cols-2">
+            {!isInvoiceLinked && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="form-expense-bill-ref">Reference / Bill No <span className="font-normal text-muted-foreground">(optional)</span></Label>
+                <Input id="form-expense-bill-ref" value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} placeholder="Bill or reference number" />
+              </div>
+            )}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="form-expense-receipt">Receipt / Bill attachment (max 5MB)</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input id="form-expense-receipt" type="file" accept="image/*,application/pdf" onChange={onReceiptChange} className="h-9 flex-1" />
+                {receiptUrl && (
+                  <>
+                    <Badge variant="secondary" className="gap-1 rounded-full">
+                      <Paperclip className="size-3" aria-hidden="true" />
+                      <a href={receiptUrl} target="_blank" rel="noreferrer" className="underline">View</a>
+                    </Badge>
+                    <Button type="button" variant="ghost" size="icon" aria-label="Remove receipt" onClick={() => setReceiptUrl(null)}>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
           {!isInvoiceLinked && (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="form-expense-notes">Notes</Label>
-                <Textarea id="form-expense-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional internal notes" rows={2} />
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="form-expense-notes">Remarks / Notes</Label>
+              <Textarea id="form-expense-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional notes" rows={2} />
+            </div>
+          )}
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="form-expense-receipt">Receipt / Bill attachment (max 5MB)</Label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Input id="form-expense-receipt" type="file" accept="image/*,application/pdf" onChange={onReceiptChange} className="h-9 flex-1" />
-                  {receiptUrl && (
-                    <>
-                      <Badge variant="secondary" className="gap-1 rounded-full">
-                        <Paperclip className="size-3" aria-hidden="true" />
-                        <a href={receiptUrl} target="_blank" rel="noreferrer" className="underline">View</a>
-                      </Badge>
-                      <Button type="button" variant="ghost" size="icon" aria-label="Remove receipt" onClick={() => setReceiptUrl(null)}>
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Checkbox id="form-expense-active" checked={isActive} onCheckedChange={(checked) => setIsActive(checked === true)} />
-                <Label htmlFor="form-expense-active" className="font-normal">Active expense</Label>
-              </div>
-            </>
+          {!isInvoiceLinked && (
+            <div className="flex items-center gap-2">
+              <Checkbox id="form-expense-active" checked={isActive} onCheckedChange={(checked) => setIsActive(checked === true)} />
+              <Label htmlFor="form-expense-active" className="font-normal">Active expense</Label>
+            </div>
           )}
 
           <div className="mt-auto flex gap-3 border-t pt-4">

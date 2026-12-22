@@ -265,7 +265,6 @@ export function ExpensesPage() {
   }
 
   const openEdit = (item: ExpenseRow) => {
-    if (item.invoiceId != null) return
     const expense = expenses.find((candidate) => candidate.id === item.id)
     if (!expense) return
     setFormInitial(null)
@@ -357,9 +356,8 @@ export function ExpensesPage() {
   const rowActions: DataTableRowAction<ExpenseRow>[] = useMemo(
     () => [
       {
-        label: (item) => (item.invoiceId != null ? 'Managed by invoice' : 'Edit expense'),
+        label: (item) => (item.invoiceId != null ? 'Edit payment / receipt' : 'Edit expense'),
         icon: Pencil,
-        disabled: (item) => item.invoiceId != null,
         onClick: (item) => openEdit(item),
       },
       {
@@ -567,9 +565,7 @@ export function ExpensesPage() {
             searchKey={{ id: 'expenseNumber', placeholder: 'Search by expense #, payee or remarks…' }}
             groupByKey={(row) => formatMonth(row.expenseDate)}
             rowActions={rowActions}
-            onRowClick={(item) => {
-              if (item.invoiceId == null) openEdit(item)
-            }}
+            onRowClick={(item) => openEdit(item)}
             isLoading={isLoading}
             toolbarChildren={
               <div className="flex flex-wrap items-center gap-2">

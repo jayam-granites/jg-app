@@ -22,6 +22,7 @@ import { RecordInvoicePaymentDialog } from '../components/record-invoice-payment
 import { InvoicePdfPreviewDialog } from '../components/invoice-pdf-preview-dialog'
 import { InvoiceInsightDrawer } from '@/features/reports/components/insight-drawer'
 import { useAuth } from '@/providers/auth'
+import { hasAnyRole, normalizeRole } from '@jg-app/shared'
 
 type InvoiceRow = {
   id: number
@@ -41,8 +42,9 @@ type DatePeriod = 'all' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom'
 
 function InvoicesListPage() {
   const navigate = useNavigate()
-  const { hasPermission } = useAuth()
-  const canViewInsights = hasPermission('accounting:read')
+  const { user, hasPermission } = useAuth()
+  const role = normalizeRole(user?.role)
+  const canViewInsights = role ? hasAnyRole(role, ['super_admin', 'admin']) : false
   const canEditInvoice = hasPermission('invoices:manage')
   const [invoiceTypeFilter, setInvoiceTypeFilter] = useState<'all' | 'gst' | 'normal'>('all')
   const [period, setPeriod] = useState<DatePeriod>('all')

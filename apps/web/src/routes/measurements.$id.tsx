@@ -48,9 +48,31 @@ type PendingRemoval =
   | { kind: 'product'; productId: number; productName: string; slabCount: number }
   | { kind: 'measurement' }
 
+function isGraniteFamilyCategory(
+  category:
+    | {
+        name?: string | null
+        parent?: { name?: string | null } | null
+      }
+    | null
+    | undefined,
+): boolean {
+  if (isGraniteCategory(category)) return true
+  const name = (category?.name ?? '').trim().toLowerCase()
+  const parent = (category?.parent?.name ?? '').trim().toLowerCase()
+  return name.includes('granite') || parent.includes('granite')
+}
+
 function productDisplayLabel(product: any): string {
   const variant = product?.variants?.find((item: any) => item.isActive !== false) ?? product?.variants?.[0]
-  return formatProductVariantLabel(product?.name ?? '', variant?.attributes ?? [])
+  const name = (product?.name ?? '').trim()
+  const label = formatProductVariantLabel(name, variant?.attributes ?? []).trim()
+  // Guard against labels that collapse to only an attribute value (e.g. "Polished"/"Leather").
+  if (!label) return name || `Product #${product?.id ?? ''}`
+  if (name && label.toLowerCase() === name.toLowerCase()) return name
+  const lower = label.toLowerCase()
+  const looksLikeOnlyAttr = !lower.includes(name.toLowerCase()) && name.length > 0
+  return looksLikeOnlyAttr ? `${name} - ${label}` : label
 }
 
 const ProductSlabTable = forwardRef<ProductSlabTableHandle, {
@@ -363,12 +385,15 @@ function MeasurementDetailPage() {
     [products, addedProductIds],
   )
 
-  const availableProducts = useMemo(
-    () => products.filter((p: any) =>
-      !addedProductIds.includes(p.id) && isGraniteCategory(p.category),
-    ),
-    [products, addedProductIds],
-  )
+  const availableProducts = useMemo(() => {
+    return products
+      .filter((p: any) =>
+        !addedProductIds.includes(p.id) &&
+        p.isActive !== false &&
+        isGraniteFamilyCategory(p.category),
+      )
+      .sort((a: any, b: any) => String(a.name ?? '').localeCompare(String(b.name ?? '')))
+  }, [products, addedProductIds])
 
   function addSelectedProducts() {
     const allowedIds = new Set(availableProducts.map((p: any) => p.id))
@@ -654,8 +679,8 @@ function MeasurementDetailPage() {
                   <CommandList>
                     {availableProducts.length === 0 ? (
                       <CommandEmpty>
-                        {products.some((p: any) => isGraniteCategory(p.category))
-                          ? 'All Granites products have been added.'
+                        {products.some((p: any) => isGraniteFamilyCategory(p.category))
+                          ? 'All Granites / Granite Tiles products have been added.'
                           : 'No products found in the Granites category.'}
                       </CommandEmpty>
                     ) : (
