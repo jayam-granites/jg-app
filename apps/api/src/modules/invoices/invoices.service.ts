@@ -11,6 +11,7 @@ import {
   type ScopedUser,
 } from '#/lib/ownership'
 import { type InvoiceNumberScope, roundInvoiceSqft } from '@jg-app/shared'
+import { parseInvoiceDate } from './invoice-date'
 
 type InvoiceItemInput = {
   itemType?: string
@@ -184,7 +185,7 @@ export const invoicesService = {
     })
     const totals = calculateTotals({ ...data, isGst: invoiceType === 'gst', items })
     const now = new Date()
-    const invoiceDate = data.invoiceDate ? new Date(data.invoiceDate) : now
+    const invoiceDate = parseInvoiceDate(data.invoiceDate) ?? now
 
     const invoiceData = {
       customerId: data.customerId,
@@ -416,7 +417,8 @@ export const invoicesService = {
       await assertCustomerAccess(data.customerId, user)
       dbData.customerId = data.customerId
     }
-    if (data.invoiceDate) dbData.invoiceDate = new Date(data.invoiceDate)
+    const parsedInvoiceDate = parseInvoiceDate(data.invoiceDate)
+    if (parsedInvoiceDate) dbData.invoiceDate = parsedInvoiceDate
     if (data.dueDate) dbData.dueDate = new Date(data.dueDate)
 
     const nextType =

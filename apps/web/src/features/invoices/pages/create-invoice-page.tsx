@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { cn } from '@/lib/utils'
+import dayjs from '@/lib/dayjs'
 import { useCustomers, useCustomer, useCreateCustomer, useUpdateCustomer } from '@/features/customers/hooks/use-customers'
 import { useMeasurement } from '@/features/measurements/hooks/use-measurements'
 import { useProducts } from '@/features/products/hooks/use-products'
@@ -77,6 +78,22 @@ function getDefaultPaymentAccount(
 
 function round2(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+function todayInvoiceDate(): string {
+  return dayjs().tz('Asia/Kolkata').format('YYYY-MM-DD')
+}
+
+function toInvoiceDateInput(value?: string | Date | null): string {
+  if (!value) return todayInvoiceDate()
+  const parsed = dayjs(value)
+  return parsed.isValid() ? parsed.tz('Asia/Kolkata').format('YYYY-MM-DD') : todayInvoiceDate()
+}
+
+function isInvoiceDateInputValid(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T12:00:00.000Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
 
 function makeKey() {
@@ -147,6 +164,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const [loadingAmountTouched, setLoadingAmountTouched] = useState(false)
   const [invoiceType, setInvoiceType] = useState<InvoiceNumberScope>('normal')
   const [invoiceNumberInput, setInvoiceNumberInput] = useState('')
+  const [invoiceDate, setInvoiceDate] = useState(todayInvoiceDate)
   const [gstNumber, setGstNumber] = useState('')
   const [isHalfGst, setIsHalfGst] = useState(false)
   const [transportEnabled, setTransportEnabled] = useState(false)
@@ -300,6 +318,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     gstSeedCustomer.current = seededCustomerId
     setInvoiceType(inv.invoiceType === 'gst' ? 'gst' : 'normal')
     setInvoiceNumberInput(inv.invoiceNumber ?? '')
+    setInvoiceDate(toInvoiceDateInput(inv.invoiceDate))
     setGstNumber(inv.gstNumber ?? '')
     setIsHalfGst(Boolean(inv.isHalfGst))
     setLoadingRate(inv.loadingRate != null ? String(inv.loadingRate) : '0')
@@ -409,7 +428,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
 
     return {
       invoiceNumber: invoiceNumberInput.trim() || editingInvoice?.invoiceNumber || nextNumber,
-      invoiceDate: editingInvoice?.invoiceDate ?? new Date().toISOString(),
+      invoiceDate,
       invoiceType,
       gstNumber: isGst ? gstNumber.trim().toUpperCase() : undefined,
       isGst,
@@ -599,6 +618,10 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       alert('Please select or add a customer')
       return
     }
+    if (!isInvoiceDateInputValid(invoiceDate)) {
+      alert('Please select a valid invoice date')
+      return
+    }
     if (lines.length === 0) {
       alert('Please add at least one product')
       return
@@ -629,7 +652,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     const payload = {
       customerId,
       invoiceNumber: invoiceNumberInput.trim() || undefined,
-      invoiceDate: editingInvoice?.invoiceDate ?? new Date().toISOString(),
+      invoiceDate,
       invoiceType,
       gstNumber: isGst ? gstNumber.trim().toUpperCase() : undefined,
       isGst,
@@ -784,6 +807,19 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                 {isEditing
                   ? 'The invoice number can be edited. It must be unique.'
                   : 'Edit to use your own invoice number, or leave it to follow the selected sequence when saved.'}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="invoice-date" className="text-sm font-semibold">Invoice Date</Label>
+              <Input
+                id="invoice-date"
+                type="date"
+                value={invoiceDate}
+                onChange={(e) => setInvoiceDate(e.target.value)}
+                required
+              />
+              <p className="text-xs text-muted-foreground">
+                Defaults to today. Select any date for the invoice.
               </p>
             </div>
             <div className="space-y-1.5">
