@@ -211,17 +211,19 @@ export function InvoiceInsightDrawer({
 
             <Card>
               <CardContent className="flex flex-col gap-2 p-4">
-                <p className="text-sm font-semibold">Financial breakdown</p>
+                <p className="text-sm font-semibold">Invoice economics</p>
                 <Separator />
-                <BreakdownRow label="Subtotal" value={formatCurrency(data.summary.subtotal)} />
-                <BreakdownRow label="Discount Given" value={formatCurrency(data.summary.discount)} negative={data.summary.discount > 0} />
-                <BreakdownRow label="Item Discounts" value={formatCurrency(data.summary.itemDiscounts)} negative={data.summary.itemDiscounts > 0} />
-                <BreakdownRow label="Tax" value={formatCurrency(data.summary.tax)} />
-                <BreakdownRow label="Grand Total" value={formatCurrency(data.summary.grandTotal)} strong />
+                <BreakdownRow label="Actual Product Cost / Landing Cost" value={formatCurrency(data.summary.cogs)} negative />
+                <BreakdownRow label="Customer Selling Amount" value={formatCurrency(data.summary.netSales)} strong />
                 <Separator />
-                <BreakdownRow label="Total COGS" value={formatCurrency(data.summary.cogs)} negative />
+                <BreakdownRow label="Loading / Unloading" value={formatCurrency(data.summary.loadingAmount)} negative />
+                <BreakdownRow label="Transport" value={formatCurrency(data.summary.transportAmount)} negative />
+                <BreakdownRow label="Other Expenses" value={formatCurrency(data.summary.otherExpenses ?? 0)} negative />
+                <BreakdownRow label="GST Amount" value={formatCurrency(data.summary.tax)} />
+                <BreakdownRow label="Discount" value={formatCurrency(data.summary.discount + data.summary.itemDiscounts)} negative />
+                <Separator />
                 <BreakdownRow
-                  label="Net Gross Profit"
+                  label="Net Profit"
                   value={formatCurrency(data.summary.netGrossProfit)}
                   negative={data.summary.netGrossProfit < 0}
                   strong
@@ -241,8 +243,10 @@ export function InvoiceInsightDrawer({
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Store average margin: {formatPercent(data.storeAverageMarginPct)}
+                  Net profit = customer selling amount − product/landing cost − loading/unloading − transport − other expenses. GST is shown separately and is not treated as profit.
                 </p>
+                <p className="text-xs text-muted-foreground">Grand invoice total: {formatCurrency(data.summary.grandTotal)}</p>
+                <p className="text-xs text-muted-foreground">Store average margin: {formatPercent(data.storeAverageMarginPct)}</p>
                 <p className="text-xs text-muted-foreground">
                   Cost basis: {data.costBasis.method} · {formatNumber(data.costBasis.linesWithCost)}/{formatNumber(data.costBasis.totalLines)} lines with cost
                 </p>

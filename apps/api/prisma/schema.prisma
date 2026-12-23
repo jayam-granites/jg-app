@@ -773,6 +773,15 @@ model Expense {
 
   remarks String?
 
+  /// Vendor for ad-hoc/B2B pass-through expenses attached to an invoice.
+  vendorName String? @map("vendor_name")
+
+  /// When true, this expense is billed to the customer on the invoice; otherwise it is an internal cost against profit/margin.
+  isBillableToCustomer Boolean @default(false) @map("is_billable_to_customer")
+
+  /// Finer-grained source classification (additive, nullable for legacy rows).
+  expenseSourceType ExpenseSourceType? @map("expense_source_type")
+
   paymentMode     String? @map("payment_mode")
   accountId       Int?    @map("account_id")
   referenceNumber String? @map("reference_number")
@@ -1023,6 +1032,14 @@ enum InvoiceStatus {
 enum InvoiceExpenseType {
   LOADING_UNLOADING
   TRANSPORT
+}
+
+enum ExpenseSourceType {
+  MANUAL
+  INVOICE_TRANSPORT
+  INVOICE_LOADING_UNLOADING
+  INVOICE_B2B_PURCHASE
+  INVOICE_OTHER
 }
 
 enum ItemType {
@@ -1577,6 +1594,7 @@ model CustomerEnquiry {
   mobile            String
   requirementsNotes String        @map("requirements_notes")
   status            EnquiryStatus @default(OPEN)
+  priority          Priority      @default(MEDIUM)
   followUpCount     Int           @default(0) @map("follow_up_count")
   closeReason       String?       @map("close_reason")
   isActive          Boolean       @default(true) @map("is_active")

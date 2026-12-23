@@ -14,6 +14,13 @@ export type ExpenseSourceType =
   | 'invoice'
   | 'purchase_receipt'
 
+export type InvoiceExpenseSourceType =
+  | 'MANUAL'
+  | 'INVOICE_TRANSPORT'
+  | 'INVOICE_LOADING_UNLOADING'
+  | 'INVOICE_B2B_PURCHASE'
+  | 'INVOICE_OTHER'
+
 export type Expense = {
   id: number
   expenseNumber: string
@@ -26,6 +33,9 @@ export type Expense = {
   fromDate: string | null
   toDate: string | null
   remarks: string | null
+  vendorName?: string | null
+  isBillableToCustomer?: boolean
+  expenseSourceType?: InvoiceExpenseSourceType | null
   paymentMode: string | null
   accountId: number | null
   referenceNumber: string | null

@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Card } from '@/components/ui/card'
 import { InvoiceInsightDrawer } from '@/features/reports/components/insight-drawer'
+import { InvoiceExpenseDrawer } from '../components/invoice-expense-drawer'
 import { useAuth } from '@/providers/auth'
 import { hasAnyRole, normalizeRole } from '@jg-app/shared'
 import {
@@ -63,6 +64,7 @@ export function ViewInvoicePage() {
   const [closeSaleOpen, setCloseSaleOpen] = useState(false)
   const [commissionOpen, setCommissionOpen] = useState(false)
   const [insightOpen, setInsightOpen] = useState(false)
+  const [expenseDrawerOpen, setExpenseDrawerOpen] = useState(false)
 
   const items = inv?.items ?? []
   const transport = inv?.invoiceTransports?.[0]
@@ -259,18 +261,26 @@ export function ViewInvoicePage() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {canEditInvoice && (
-                  <DropdownMenuItem
-                    onClick={() =>
-                      navigate({
-                        to: '/invoices/$id',
-                        params: { id: String(id) },
-                        search: { edit: true },
-                      })
-                    }
-                    disabled={isCancelled}
-                  >
-                    <Pencil className="mr-2 size-4" /> Edit Invoice
-                  </DropdownMenuItem>
+                  <>
+                    <DropdownMenuItem
+                      onClick={() => setExpenseDrawerOpen(true)}
+                      disabled={isCancelled}
+                    >
+                      <ReceiptText className="mr-2 size-4" /> Add External Expense
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        navigate({
+                          to: '/invoices/$id',
+                          params: { id: String(id) },
+                          search: { edit: true },
+                        })
+                      }
+                      disabled={isCancelled}
+                    >
+                      <Pencil className="mr-2 size-4" /> Edit Invoice
+                    </DropdownMenuItem>
+                  </>
                 )}
                 <DropdownMenuItem
                   onClick={cancelCurrentInvoice}
@@ -645,6 +655,11 @@ export function ViewInvoicePage() {
         invoiceId={Number(id)}
         open={insightOpen}
         onOpenChange={setInsightOpen}
+      />
+      <InvoiceExpenseDrawer
+        invoiceId={Number(id)}
+        open={expenseDrawerOpen}
+        onOpenChange={setExpenseDrawerOpen}
       />
     </PageLayout>
   )

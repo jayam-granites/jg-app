@@ -1,14 +1,22 @@
 import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ExternalLink, ListTodo } from 'lucide-react'
+import { ExternalLink, ListTodo, Pencil, Trash2 } from 'lucide-react'
+import { client } from '@/lib/api'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { htmlToText } from '@/lib/html'
 import { cn } from '@/lib/utils'
 import { DataTable, type DataTableRowAction } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
 import { useCrmContacts, type CrmContact, type CrmEntityType, type TierGroup } from '../hooks/use-crm'
+
+const api = client as any
 
 const entityTypeOptions: CrmEntityType[] = [
   'enquiry',
@@ -41,6 +49,7 @@ function tasksHref(contact: CrmContact): string {
 }
 
 export function CrmPage() {
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [entityTypeFilter, setEntityTypeFilter] = useState<'all' | CrmEntityType>('all')
   const [tierGroupFilter, setTierGroupFilter] = useState<'all' | TierGroup>('all')
@@ -50,6 +59,77 @@ export function CrmPage() {
     tierGroup: tierGroupFilter === 'all' ? undefined : tierGroupFilter,
   })
   const contacts: CrmContact[] = response?.data ?? []
+  const [editContact, setEditContact] = useState<CrmContact | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editMobile, setEditMobile] = useState('')
+  const [deleteContact, setDeleteContact] = useState<CrmContact | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const openEdit = (contact: CrmContact) => {
+    setEditContact(contact)
+    setEditName(contact.name)
+    setEditMobile(contact.mobile ?? '')
+    setError('')
+  }
+
+  const endpointFor = (entityType: CrmEntityType) =>
+    ({
+      enquiry: 'enquiries',
+      resource: 'resources',
+      customer: 'customers',
+      supplier: 'suppliers',
+      broker: 'brokers',
+      transport: 'transport',
+    }[entityType])
+
+  const saveEdit = async () => {
+    if (!editContact) return
+    setSaving(true)
+    setError('')
+    try {
+      const endpoint = endpointFor(editContact.entityType)
+      const data = editContact.entityType === 'enquiry'
+        ? { customerName: editName.trim(), mobile: editMobile.trim() }
+        : { name: editName.trim(), mobile: editMobile.trim() || undefined }
+      const response = await api.api[endpoint][':id'].$put({
+        param: { id: String(editContact.id) },
+        json: data,
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error?.message ?? 'Failed to update contact')
+      }
+      await queryClient.invalidateQueries({ queryKey: ['crm'] })
+      setEditContact(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update contact')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteContact) return
+    setSaving(true)
+    setError('')
+    try {
+      const endpoint = endpointFor(deleteContact.entityType)
+      const response = await api.api[endpoint][':id'].$delete({
+        param: { id: String(deleteContact.id) },
+      })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error?.message ?? 'Failed to delete contact')
+      }
+      await queryClient.invalidateQueries({ queryKey: ['crm'] })
+      setDeleteContact(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete contact')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const columns: ColumnDef<CrmContact>[] = [
     {
@@ -137,6 +217,20 @@ export function CrmPage() {
   const rowActions: DataTableRowAction<CrmContact>[] = useMemo(
     () => [
       {
+        label: 'Edit',
+        icon: Pencil,
+        onClick: openEdit,
+      },
+      {
+        label: 'Delete',
+        icon: Trash2,
+        variant: 'destructive',
+        onClick: (contact) => {
+          setError('')
+          setDeleteContact(contact)
+        },
+      },
+      {
         label: 'View record',
         icon: ExternalLink,
         onClick: (contact) => window.location.assign(contact.sourceRoute),
@@ -208,6 +302,43 @@ export function CrmPage() {
           description: 'Try a different search or clear the filters.',
         }}
       />
+      <Sheet open={!!editContact} onOpenChange={(open) => !open && setEditContact(null)}>
+        <SheetContent side="right" className="sm:max-w-md">
+          <SheetHeader><SheetTitle>Edit CRM contact</SheetTitle></SheetHeader>
+          <div className="mt-5 space-y-4">
+            <div className="space-y-1.5">
+              <Label>Name</Label>
+              <Input value={editName} onChange={(event) => setEditName(event.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Mobile</Label>
+              <Input value={editMobile} onChange={(event) => setEditMobile(event.target.value)} />
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setEditContact(null)}>Cancel</Button>
+              <Button className="flex-1" disabled={saving || !editName.trim()} onClick={() => void saveEdit()}>
+                {saving ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
+      <Dialog open={!!deleteContact} onOpenChange={(open) => !open && setDeleteContact(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Delete CRM contact</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Delete or archive {deleteContact?.name}? Historical references may be kept.
+          </p>
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteContact(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={saving} onClick={() => void confirmDelete()}>
+              {saving ? 'Deleting...' : 'Delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageLayout>
   )
 }

@@ -238,6 +238,8 @@ export async function synchronizeInvoiceExpenses(
           amount: target.amount,
           referenceNumber: invoice.invoiceNumber,
           remarks: target.remarks,
+          expenseSourceType:
+            target.type === 'TRANSPORT' ? 'INVOICE_TRANSPORT' : 'INVOICE_LOADING_UNLOADING',
           isActive: true,
         },
       })
@@ -258,6 +260,8 @@ export async function synchronizeInvoiceExpenses(
         amount: target.amount,
         referenceNumber: invoice.invoiceNumber,
         remarks: target.remarks,
+        expenseSourceType:
+          target.type === 'TRANSPORT' ? 'INVOICE_TRANSPORT' : 'INVOICE_LOADING_UNLOADING',
         isPurchaseExpense: false,
         isPaid: false,
         isActive: true,
@@ -275,6 +279,73 @@ export async function synchronizeInvoiceExpenses(
       data: { isActive: false },
     })
     await synchronizeExpenseLedger(tx, updated)
+  }
+}
+
+type InvoicePassThroughExpenseInput = {
+  description: string
+  vendorName?: string
+  costAmount: number
+  customerCharge: number
+  isPaid?: boolean
+  paymentMode?: string
+  accountId?: number
+}
+
+export async function synchronizeInvoicePassThroughExpenses(
+  tx: Prisma.TransactionClient,
+  invoice: { id: number; invoiceNumber: string; invoiceDate: Date },
+  inputs: InvoicePassThroughExpenseInput[] = [],
+) {
+  const existing = await tx.expense.findMany({
+    where: { invoiceId: invoice.id, expenseSourceType: 'INVOICE_B2B_PURCHASE' },
+  })
+  for (const expense of existing) {
+    await synchronizeExpenseLedger(tx, { ...expense, isPaid: false, accountId: null })
+  }
+  if (existing.length) await tx.expense.deleteMany({ where: { id: { in: existing.map((item) => item.id) } } })
+
+  if (!inputs.length) return
+  let category = await tx.category.findFirst({
+    where: { name: 'External Purchase', type: 'EXPENSE', parentId: null, isActive: true },
+  })
+  if (!category) {
+    category = await tx.category.create({
+      data: { name: 'External Purchase', type: 'EXPENSE', isActive: true },
+    })
+  }
+
+  for (const input of inputs) {
+    if (!Number.isFinite(input.costAmount) || input.costAmount <= 0) {
+      throw new ValidationError('External purchase cost must be greater than zero')
+    }
+    if (!Number.isFinite(input.customerCharge) || input.customerCharge <= 0) {
+      throw new ValidationError('Customer charge must be greater than zero')
+    }
+    const expenseNumber = await allocateNextExpenseNumber(tx, invoice.invoiceDate)
+    const expense = await tx.expense.create({
+      data: {
+        expenseNumber,
+        expenseDate: invoice.invoiceDate,
+        categoryId: category.id,
+        invoiceId: invoice.id,
+        invoiceExpenseType: null,
+        amount: input.costAmount,
+        remarks: `Invoice pass-through: ${input.description.trim()}`,
+        vendorName: input.vendorName?.trim() || null,
+        isBillableToCustomer: input.customerCharge > 0,
+        expenseSourceType: 'INVOICE_B2B_PURCHASE',
+        paymentMode: input.paymentMode,
+        accountId: input.accountId,
+        referenceNumber: invoice.invoiceNumber,
+        isPaid: input.isPaid ?? false,
+        paidDate: input.isPaid ? new Date() : null,
+        paidAmount: input.isPaid ? input.costAmount : null,
+        sourceType: 'invoice',
+        isActive: true,
+      },
+    })
+    await synchronizeExpenseLedger(tx, expense)
   }
 }
 
@@ -379,6 +450,9 @@ export const expensesService = {
           fromDate: data.fromDate ? parseDate(data.fromDate, 'From date') : undefined,
           toDate: data.toDate ? parseDate(data.toDate, 'To date') : undefined,
           remarks: data.remarks,
+          vendorName: data.vendorName,
+          isBillableToCustomer: data.isBillableToCustomer ?? false,
+          expenseSourceType: (data.expenseSourceType as any) ?? 'MANUAL',
           paymentMode: data.paymentMode,
           accountId: data.accountId,
           referenceNumber: data.referenceNumber,
@@ -404,24 +478,6 @@ export const expensesService = {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM expenses WHERE id = ${id} FOR UPDATE`)
       const existing = await tx.expense.findUnique({ where: { id } })
       if (!existing) throw new ValidationError('Expense not found')
-      if (
-        existing.invoiceId != null &&
-        Object.entries(data).some(([field, value]) => {
-          if (value === undefined) return false
-          return ![
-            'isPaid',
-            'paidDate',
-            'paidAmount',
-            'paymentMode',
-            'accountId',
-            'receiptUrl',
-          ].includes(field)
-        })
-      ) {
-        throw new ValidationError(
-          'Invoice-managed expenses only allow payment and receipt updates',
-        )
-      }
 
       const fromDate =
         data.fromDate === undefined
@@ -468,6 +524,9 @@ export const expensesService = {
           ...(data.fromDate !== undefined && { fromDate }),
           ...(data.toDate !== undefined && { toDate }),
           ...(data.remarks !== undefined && { remarks: data.remarks }),
+          ...(data.vendorName !== undefined && { vendorName: data.vendorName }),
+          ...(data.isBillableToCustomer !== undefined && { isBillableToCustomer: data.isBillableToCustomer }),
+          ...(data.expenseSourceType !== undefined && { expenseSourceType: data.expenseSourceType as any }),
           ...(data.paymentMode !== undefined && { paymentMode: data.paymentMode }),
           ...(data.accountId !== undefined && { accountId: data.accountId }),
           ...(data.referenceNumber !== undefined && { referenceNumber: data.referenceNumber }),

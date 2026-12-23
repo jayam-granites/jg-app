@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Loader2, Trash2 } from 'lucide-react'
+import { Plus, Loader2, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
@@ -56,7 +56,8 @@ export function SuppliersPage() {
   const rowActions: DataTableRowAction<SupplierRow>[] = useMemo(
     () => [
       {
-        label: 'Edit',
+        label: 'Edit Supplier',
+        icon: Pencil,
         onClick: (item) => {
           setEditingItem(item)
           setName(item.name)
@@ -70,7 +71,7 @@ export function SuppliersPage() {
         },
       },
       {
-        label: 'Delete',
+        label: 'Delete Supplier',
         icon: Trash2,
         variant: 'destructive',
         disabled: (item) => !item.isActive || deleteSupplier.isPending,

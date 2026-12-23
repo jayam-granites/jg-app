@@ -21,6 +21,7 @@ import { BrokerCommissionDialog } from '../components/broker-commission-dialog'
 import { RecordInvoicePaymentDialog } from '../components/record-invoice-payment-dialog'
 import { InvoicePdfPreviewDialog } from '../components/invoice-pdf-preview-dialog'
 import { InvoiceInsightDrawer } from '@/features/reports/components/insight-drawer'
+import { InvoiceExpenseDrawer } from '../components/invoice-expense-drawer'
 import { useAuth } from '@/providers/auth'
 import { hasAnyRole, normalizeRole } from '@jg-app/shared'
 
@@ -65,6 +66,7 @@ function InvoicesListPage() {
   const [paymentInvoice, setPaymentInvoice] = useState<any | null>(null)
   const [insightInvoiceId, setInsightInvoiceId] = useState<number | null>(null)
   const [pdfPreviewInvoice, setPdfPreviewInvoice] = useState<any | null>(null)
+  const [expenseInvoiceId, setExpenseInvoiceId] = useState<number | null>(null)
 
   const invoices = invoicesRes?.data ?? []
   const nextTaxInvoiceNumber = numberingRes?.data
@@ -160,6 +162,12 @@ function InvoicesListPage() {
       },
       ...(canEditInvoice
         ? [
+            {
+              label: 'Add External Expense',
+              icon: ReceiptText,
+              disabled: (item: InvoiceRow) => item.status === 'CANCELLED',
+              onClick: (item: InvoiceRow) => setExpenseInvoiceId(item.id),
+            } satisfies DataTableRowAction<InvoiceRow>,
             {
               label: 'Edit Invoice',
               icon: Pencil,
@@ -498,6 +506,11 @@ function InvoicesListPage() {
         invoiceId={insightInvoiceId}
         open={insightInvoiceId !== null}
         onOpenChange={(open) => { if (!open) setInsightInvoiceId(null) }}
+      />
+      <InvoiceExpenseDrawer
+        invoiceId={expenseInvoiceId}
+        open={expenseInvoiceId !== null}
+        onOpenChange={(open) => { if (!open) setExpenseInvoiceId(null) }}
       />
     </PageLayout>
   )

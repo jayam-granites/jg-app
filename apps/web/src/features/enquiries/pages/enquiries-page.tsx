@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearch } from '@tanstack/react-router'
 import { CalendarRange, CheckCircle2, History, Plus, Search, X, XCircle } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { safeParse } from 'valibot'
@@ -16,6 +17,7 @@ import { htmlToText } from '@/lib/html'
 import { formatDate } from '@/lib/date'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RichTextEditor } from '@/components/ui/rich-text-editor'
 import { DatePicker } from '@/shared/components/date-picker'
@@ -23,6 +25,10 @@ import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
 import { PageLayout } from '@/shared/components/page-layout'
 import { EnquiryHistoryDrawer } from '../components/enquiry-history-drawer'
+import { TasksPage } from '@/features/tasks/pages/tasks-page'
+import { useCreateResource } from '@/features/resources/hooks/use-resources'
+
+type TradeContactType = 'ENGINEER' | 'BUILDER' | 'MASTRI'
 import {
   useArchiveEnquiry,
   useCreateEnquiry,
@@ -51,11 +57,16 @@ function toLocalInputValue(value: string): string {
 }
 
 export function EnquiriesPage() {
+  const searchParams = useSearch({ strict: false }) as { tab?: unknown }
+  const [activeTab, setActiveTab] = useState<'enquiries' | 'tasks'>(
+    searchParams.tab === 'tasks' ? 'tasks' : 'enquiries',
+  )
   const { data: response, isLoading } = useEnquiries()
   const createEnquiry = useCreateEnquiry()
   const updateEnquiry = useUpdateEnquiry()
   const archiveEnquiry = useArchiveEnquiry()
   const logFollowUp = useLogFollowUp()
+  const createResource = useCreateResource()
   const enquiries: EnquiryRow[] = response?.data ?? []
 
   const [open, setOpen] = useState(false)
@@ -64,6 +75,7 @@ export function EnquiriesPage() {
   const [mobile, setMobile] = useState('')
   const [requirementsNotes, setRequirementsNotes] = useState('')
   const [status, setStatus] = useState<EnquiryStatus>('OPEN')
+  const [priority, setPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'>('MEDIUM')
   const [closeReason, setCloseReason] = useState('')
   const [followUpDueDate, setFollowUpDueDate] = useState('')
   const [isActive, setIsActive] = useState(true)
@@ -73,6 +85,8 @@ export function EnquiriesPage() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [period, setPeriod] = useState<DatePeriod>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | EnquiryStatus>('all')
+  const [priorityFilter, setPriorityFilter] = useState<'all' | 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'>('all')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [closeAction, setCloseAction] = useState<{
@@ -81,6 +95,27 @@ export function EnquiriesPage() {
   } | null>(null)
   const [closeReasonInput, setCloseReasonInput] = useState('')
   const [closeError, setCloseError] = useState('')
+  const [convertEnquiry, setConvertEnquiry] = useState<EnquiryRow | null>(null)
+  const [convertType, setConvertType] = useState<TradeContactType>('ENGINEER')
+  const [convertError, setConvertError] = useState('')
+
+  const convertToTradeContact = () => {
+    if (!convertEnquiry) return
+    setConvertError('')
+    if (!convertEnquiry.mobile.trim()) {
+      setConvertError('A mobile number is required')
+      return
+    }
+    createResource.mutate({
+      name: convertEnquiry.customerName,
+      mobile: convertEnquiry.mobile,
+      contactType: convertType,
+      productNotes: `Converted from enquiry. ${htmlToText(convertEnquiry.requirementsNotes ?? '')}`,
+    }, {
+      onSuccess: () => setConvertEnquiry(null),
+      onError: (error) => setConvertError(error.message),
+    })
+  }
 
   const isClosed = status === 'CLOSED_WON' || status === 'CLOSED_LOST'
 
@@ -127,6 +162,7 @@ export function EnquiriesPage() {
       setMobile('')
       setRequirementsNotes('')
       setStatus('OPEN')
+      setPriority('MEDIUM')
       setCloseReason('')
       setFollowUpDueDate('')
       setIsActive(true)
@@ -140,6 +176,7 @@ export function EnquiriesPage() {
     setMobile(enquiry.mobile)
     setRequirementsNotes(enquiry.requirementsNotes ?? '')
     setStatus(enquiry.status)
+    setPriority(enquiry.priority ?? 'MEDIUM')
     setCloseReason(enquiry.closeReason ?? '')
     setFollowUpDueDate(enquiry.followUpDueDate ? toLocalInputValue(enquiry.followUpDueDate) : '')
     setIsActive(enquiry.isActive)
@@ -187,17 +224,21 @@ export function EnquiriesPage() {
     const term = search.trim().toLowerCase()
     return tableData.filter((row) => {
       if (term && !row.searchText.includes(term)) return false
+      if (statusFilter !== 'all' && row.status !== statusFilter) return false
+      if (priorityFilter !== 'all' && (row.priority ?? 'MEDIUM') !== priorityFilter) return false
       const createdAt = dayjs(row.createdAt)
       if (!createdAt.isValid()) return true
       if (periodRange?.start && createdAt.isBefore(periodRange.start)) return false
       if (periodRange?.end && createdAt.isAfter(periodRange.end)) return false
       return true
     })
-  }, [tableData, search, periodRange])
+  }, [tableData, search, periodRange, statusFilter, priorityFilter])
 
   const clearFilters = () => {
     setSearch('')
     setPeriod('all')
+    setStatusFilter('all')
+    setPriorityFilter('all')
     setCustomFrom('')
     setCustomTo('')
   }
@@ -210,6 +251,14 @@ export function EnquiriesPage() {
         onClick: (enquiry) => openHistory(enquiry.id),
       },
       { label: 'Edit', onClick: edit },
+      {
+        label: 'Convert to Trade Contact',
+        onClick: (enquiry) => {
+          setConvertEnquiry(enquiry)
+          setConvertType('ENGINEER')
+          setConvertError('')
+        },
+      },
       {
         label: 'Log follow-up',
         disabled: (enquiry) =>
@@ -315,6 +364,18 @@ export function EnquiriesPage() {
       },
     },
     {
+      accessorKey: 'priority',
+      header: 'Priority',
+      cell: ({ getValue }) => {
+        const value = getValue<EnquiryRow['priority']>() ?? 'MEDIUM'
+        return (
+          <Badge variant={value === 'URGENT' ? 'destructive' : value === 'HIGH' ? 'default' : 'secondary'}>
+            {value}
+          </Badge>
+        )
+      },
+    },
+    {
       accessorKey: 'followUpCount',
       header: 'Follow-ups',
       cell: ({ getValue }) => (
@@ -366,6 +427,7 @@ export function EnquiriesPage() {
       mobile: mobile.trim(),
       requirementsNotes: requirementsNotes.trim(),
       status,
+      priority,
       closeReason: closeReason.trim() || undefined,
       isActive,
       ...(editing && followUpDueDate
@@ -398,15 +460,21 @@ export function EnquiriesPage() {
 
   return (
     <PageLayout
-      title="Customer Enquiries"
-      description="Track requirements, follow-ups and close reasons"
+      title="Enquiries & Follow-ups"
+      description="Manage customer enquiries and their action follow-ups in one place"
       action={
-        <Button onClick={() => setOpen(true)}>
-          <Plus data-icon="inline-start" /> Add enquiry
-        </Button>
+        activeTab === 'enquiries'
+          ? <Button onClick={() => setOpen(true)}><Plus data-icon="inline-start" /> Add enquiry</Button>
+          : null
       }
     >
-      <DataTable
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'enquiries' | 'tasks')}>
+        <TabsList>
+          <TabsTrigger value="enquiries">Enquiries</TabsTrigger>
+          <TabsTrigger value="tasks">Tasks & Follow-ups</TabsTrigger>
+        </TabsList>
+        <TabsContent value="enquiries" className="mt-4">
+          <DataTable
         columns={columns}
         data={filteredTableData}
         rowActions={rowActions}
@@ -442,6 +510,20 @@ export function EnquiriesPage() {
                 <SelectItem value="custom">Custom range</SelectItem>
               </SelectContent>
             </Select>
+            <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}>
+              <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Filter enquiries by status"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                {statuses.map((value) => <SelectItem key={value} value={value}>{value.replaceAll('_', ' ')}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={priorityFilter} onValueChange={(value) => setPriorityFilter(value as typeof priorityFilter)}>
+              <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Filter enquiries by priority"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All priorities</SelectItem>
+                {(['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const).map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+              </SelectContent>
+            </Select>
             {period === 'custom' && (
               <>
                 <DatePicker
@@ -458,7 +540,7 @@ export function EnquiriesPage() {
                 />
               </>
             )}
-            {(period !== 'all' || search) && (
+            {(period !== 'all' || search || statusFilter !== 'all' || priorityFilter !== 'all') && (
               <Button
                 type="button"
                 variant="ghost"
@@ -472,7 +554,12 @@ export function EnquiriesPage() {
             )}
           </div>
         }
-      />
+          />
+        </TabsContent>
+        <TabsContent value="tasks" className="mt-4">
+          <TasksPage embedded />
+        </TabsContent>
+      </Tabs>
       {(archiveEnquiry.error || updateEnquiry.error || logFollowUp.error) && (
         <p role="alert" className="text-sm text-destructive">
           {(archiveEnquiry.error ?? updateEnquiry.error ?? logFollowUp.error)?.message}
@@ -540,6 +627,32 @@ export function EnquiriesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog open={!!convertEnquiry} onOpenChange={(nextOpen) => !nextOpen && setConvertEnquiry(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Convert to Trade Contact</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Create {convertEnquiry?.customerName || 'this enquiry'} in Trade Contacts. The enquiry will be kept.
+          </p>
+          <div className="space-y-1.5">
+            <Label>Trade contact type</Label>
+            <Select value={convertType} onValueChange={(value) => setConvertType(value as TradeContactType)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(['ENGINEER', 'BUILDER', 'MASTRI'] as const).map((value) => (
+                  <SelectItem key={value} value={value}>{value}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {convertError && <p className="text-sm text-destructive">{convertError}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConvertEnquiry(null)}>Cancel</Button>
+            <Button disabled={createResource.isPending} onClick={convertToTradeContact}>
+              {createResource.isPending ? 'Converting...' : 'Convert'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Sheet open={open} onOpenChange={reset}>
         <SheetContent className="flex h-full flex-col gap-6 sm:max-w-md">
@@ -577,6 +690,17 @@ export function EnquiriesPage() {
                       <SelectItem key={value} value={value}>{value.replaceAll('_', ' ')}</SelectItem>
                     ))}
                   </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="enquiry-priority">Priority</Label>
+              <Select value={priority} onValueChange={(value) => setPriority(value as typeof priority)}>
+                <SelectTrigger id="enquiry-priority" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const).map((value) => (
+                    <SelectItem key={value} value={value}>{value}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { formatInvoiceNumber, type InvoiceNumberScope } from '@jg-app/shared'
 import { prisma } from '#/lib/prisma'
-import { synchronizeInvoiceExpenses } from '../expenses/expenses.service'
+import { synchronizeInvoiceExpenses, synchronizeInvoicePassThroughExpenses } from '../expenses/expenses.service'
 import { INVOICE_NUMBER_LOCK_KEY } from './invoice-number'
 
 const invoiceInclude = {
@@ -52,6 +52,9 @@ const invoiceInclude = {
     include: { account: { select: { id: true, name: true, type: true } } },
     orderBy: { paymentDate: 'asc' },
   },
+  expenses: {
+    where: { isActive: true, expenseSourceType: 'INVOICE_B2B_PURCHASE' as any },
+  },
 } as const
 
 export type InvoiceCreateData = {
@@ -92,6 +95,15 @@ export type InvoiceCreateData = {
   roundOffAmount?: number
   grandTotal?: number
   remarks?: string
+  invoiceExpenses?: {
+    description: string
+    vendorName?: string
+    costAmount: number
+    customerCharge: number
+    isPaid?: boolean
+    paymentMode?: string
+    accountId?: number
+  }[]
   /// Owner of the invoice. Sale users only see and edit their own records.
   createdById?: string | null
   items: {
@@ -164,6 +176,7 @@ export const invoicesRepository = {
           amount: transport.amount,
         })),
       })
+      await synchronizeInvoicePassThroughExpenses(tx, invoice, data.invoiceExpenses)
       return invoice
     })
   },
@@ -185,6 +198,7 @@ export const invoicesRepository = {
           amount: transport.amount,
         })),
       })
+      await synchronizeInvoicePassThroughExpenses(tx, invoice, data.invoiceExpenses)
       return invoice
     })
   },
@@ -260,7 +274,7 @@ export const invoicesRepository = {
     })
   },
 
-  async update(id: number, data: Record<string, unknown>) {
+  async update(id: number, data: Record<string, unknown>, invoiceExpenses?: InvoiceCreateData['invoiceExpenses']) {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT id FROM invoices WHERE id = ${id} FOR UPDATE`)
       const invoice = await tx.invoice.update({
@@ -278,6 +292,7 @@ export const invoicesRepository = {
           amount: transport.amount,
         })),
       })
+      await synchronizeInvoicePassThroughExpenses(tx, invoice, invoiceExpenses)
       return invoice
     })
   },

@@ -45,6 +45,17 @@ type InvoiceLine = {
   isLoadingApplicable: boolean
 }
 
+type PassThroughExpense = {
+  key: string
+  description: string
+  vendorName: string
+  costAmount: string
+  customerCharge: string
+  isPaid: boolean
+  paymentMode: string
+  accountId: string
+}
+
 const PAYMENT_METHODS = [
   { value: 'Cash', label: 'Cash' },
   { value: 'UPI', label: 'UPI' },
@@ -123,7 +134,11 @@ function variantUnits(product: any) {
 
 export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const navigate = useNavigate()
-  const search = useSearch({ strict: false }) as { customerId?: number; measurementId?: number }
+  const search = useSearch({ strict: false }) as {
+    customerId?: number
+    measurementId?: number
+    externalExpense?: boolean
+  }
 
   const { hasPermission, isLoading: authLoading } = useAuth()
   const canEditSavedInvoice = hasPermission('invoices:manage')
@@ -175,7 +190,58 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
   const [paymentMethod, setPaymentMethod] = useState('Cash')
   const [accountId, setAccountId] = useState('')
   const [remarks, setRemarks] = useState('')
+  const [passThroughExpenses, setPassThroughExpenses] = useState<PassThroughExpense[]>([])
   const [previewOpen, setPreviewOpen] = useState(false)
+
+  useEffect(() => {
+    const requested =
+      search.externalExpense === true || (search.externalExpense as unknown) === 'true'
+    if (!requested || (isEditing && editingLoading)) return
+
+    setPassThroughExpenses((current) =>
+      current.length
+        ? current
+        : [{
+            key: makeKey(),
+            description: '',
+            vendorName: '',
+            costAmount: '',
+            customerCharge: '',
+            isPaid: false,
+            paymentMode: '',
+            accountId: '',
+          }],
+    )
+
+    const timers = [100, 400, 900].map((delay) =>
+      window.setTimeout(() => {
+        document.getElementById('external-pass-through-expenses')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        })
+      }, delay),
+    )
+    const addRowTimer = window.setTimeout(() => {
+      setPassThroughExpenses((current) =>
+        current.length
+          ? current
+          : [{
+              key: makeKey(),
+              description: '',
+              vendorName: '',
+              costAmount: '',
+              customerCharge: '',
+              isPaid: false,
+              paymentMode: '',
+              accountId: '',
+            }],
+      )
+    }, 900)
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer))
+      window.clearTimeout(addRowTimer)
+    }
+  }, [search.externalExpense, isEditing, editingLoading])
 
   useEffect(() => {
     if (isEditing || accountId || accounts.length === 0) return
@@ -238,9 +304,31 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
 
   const filteredCustomers = useMemo(() => {
     const query = customerSearch.trim().toLowerCase()
-    if (!query) return customers
-    return customers.filter((c: any) => `${c.name ?? ''} ${c.mobile ?? ''}`.toLowerCase().includes(query))
+    if (!query) return customers.slice(0, 5)
+    return customers
+      .filter((c: any) => `${c.name ?? ''} ${c.mobile ?? ''}`.toLowerCase().includes(query))
+      .slice(0, 5)
   }, [customers, customerSearch])
+
+  useEffect(() => {
+    const query = customerSearch.trim().replace(/\D/g, '')
+    if (!customerPickerOpen || !/^\d{6,15}$/.test(query)) return
+    const exact = customers.find((customer: any) =>
+      String(customer.mobile ?? '').replace(/\D/g, '') === query,
+    )
+    if (!exact) return
+    setCustomerId(Number(exact.id))
+    setCustomerPickerOpen(false)
+    setCustomerSearch('')
+  }, [customerSearch, customerPickerOpen, customers])
+
+  const exactPhoneCustomer = useMemo(() => {
+    const query = customerSearch.trim().replace(/\D/g, '')
+    if (!/^\d{6,15}$/.test(query)) return null
+    return customers.find((customer: any) =>
+      String(customer.mobile ?? '').replace(/\D/g, '') === query,
+    ) ?? null
+  }, [customerSearch, customers])
 
   const [transportOpen, setTransportOpen] = useState(false)
   const [newTransportName, setNewTransportName] = useState('')
@@ -345,7 +433,9 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
     }
 
     setLines(
-      (inv.items ?? []).map((item: any) => {
+      (inv.items ?? [])
+        .filter((item: any) => (item.itemType ?? 'PRODUCT') !== 'SERVICE')
+        .map((item: any) => {
         const variantId = item.productVariantId ?? item.productVariant?.id
         const product = variantId
           ? products.find((candidate: any) =>
@@ -371,6 +461,21 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
         }
       }),
     )
+    const passThroughItems = (inv.items ?? []).filter((item: any) =>
+      (item.itemType === 'SERVICE' && item.remarks === 'INVOICE_PASS_THROUGH'))
+    setPassThroughExpenses((inv.expenses ?? []).map((expense: any, index: number) => {
+      const matchingItem = passThroughItems[index]
+      return {
+        key: makeKey(),
+        description: expense.remarks?.replace('Invoice pass-through: ', '') || matchingItem?.description || '',
+        vendorName: expense.vendorName || '',
+        costAmount: expense.amount != null ? String(expense.amount) : '',
+        customerCharge: matchingItem?.amount != null ? String(matchingItem.amount) : '',
+        isPaid: Boolean(expense.isPaid),
+        paymentMode: expense.paymentMode || '',
+        accountId: expense.accountId != null ? String(expense.accountId) : '',
+      }
+    }))
   }, [isEditing, editingInvoice, invoiceId, productsRes, products])
 
   const totals = useMemo(() => {
@@ -383,7 +488,11 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       ? round2(Number(loadingAmountInput) || 0)
       : loadingAutoAmount
     const transportCharge = transportEnabled ? Number(transportAmount) || 0 : 0
-    const totalBeforeTax = round2(subtotal + loadingAmount + transportCharge)
+    const passThroughCharge = round2(passThroughExpenses.reduce(
+      (sum, expense) => sum + (Number(expense.customerCharge) || 0),
+      0,
+    ))
+    const totalBeforeTax = round2(subtotal + loadingAmount + transportCharge + passThroughCharge)
     const gstPercent = 18
     // GST is charged on the product value only, not on loading or transport.
     const taxableAmount = isGst ? round2(isHalfGst ? subtotal / 2 : subtotal) : 0
@@ -405,6 +514,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       loadingAutoAmount,
       loadingAmount,
       transportCharge,
+      passThroughCharge,
       totalBeforeTax,
       gstPercent,
       taxableAmount,
@@ -419,7 +529,7 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       totalSlabs,
       totalSqft,
     }
-  }, [lines, loadingRate, loadingAmountTouched, loadingAmountInput, transportEnabled, transportAmount, isGst, isHalfGst, receivedAmount])
+  }, [lines, loadingRate, loadingAmountTouched, loadingAmountInput, transportEnabled, transportAmount, passThroughExpenses, isGst, isHalfGst, receivedAmount])
 
   const previewInvoice = useMemo(() => {
     const selectedTransport = transportEnabled
@@ -649,6 +759,19 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       }
     }
 
+    const passThroughItems = passThroughExpenses
+      .filter((expense) => expense.description.trim() && Number(expense.customerCharge) > 0)
+      .map((expense) => ({
+        itemType: 'SERVICE',
+        description: expense.description.trim(),
+        hsnCode: undefined,
+        qty: 1,
+        slabCount: undefined,
+        isLoadingApplicable: false,
+        rate: round2(Number(expense.customerCharge)),
+        amount: round2(Number(expense.customerCharge)),
+        remarks: 'INVOICE_PASS_THROUGH',
+      }))
     const payload = {
       customerId,
       invoiceNumber: invoiceNumberInput.trim() || undefined,
@@ -664,7 +787,19 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
       paymentMethod,
       accountId: accountId ? Number(accountId) : undefined,
       remarks: remarks || undefined,
-      items: lines.map((line) => ({
+      invoiceExpenses: passThroughExpenses
+        .filter((expense) => expense.description.trim() && Number(expense.costAmount) > 0)
+        .map((expense) => ({
+          description: expense.description.trim(),
+          vendorName: expense.vendorName.trim() || undefined,
+          costAmount: round2(Number(expense.costAmount)),
+          customerCharge: round2(Number(expense.customerCharge)),
+          isPaid: expense.isPaid,
+          paymentMode: expense.paymentMode || undefined,
+          accountId: expense.accountId ? Number(expense.accountId) : undefined,
+        })),
+      items: [
+        ...lines.map((line) => ({
         itemType: 'PRODUCT',
         productVariantId: line.productVariantId,
         unitId: line.unitId,
@@ -676,7 +811,9 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
         isLoadingApplicable: line.isLoadingApplicable,
         rate: line.rate,
         amount: round2(line.sqft * line.rate),
-      })),
+        })),
+        ...passThroughItems,
+      ],
     }
 
     const transportPayload =
@@ -871,21 +1008,26 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                           ))}
                         </CommandGroup>
                       )}
-                      <CommandSeparator />
-                      <CommandGroup>
-                        <CommandItem
-                          value="create-new-customer"
-                          onSelect={() => {
-                            setNewCustomerName(customerSearch.trim())
-                            setCustomerSearch('')
-                            setCustomerPickerOpen(false)
-                            setCustomerOpen(true)
-                          }}
-                        >
-                          <UserPlus className="mr-2 size-4" />
-                          Create new customer
-                        </CommandItem>
-                      </CommandGroup>
+                      {!exactPhoneCustomer && (
+                        <>
+                          <CommandSeparator />
+                          <CommandGroup>
+                            <CommandItem
+                              value="create-new-customer"
+                              onSelect={() => {
+                                setNewCustomerName(/^\d{6,15}$/.test(customerSearch.trim()) ? '' : customerSearch.trim())
+                                setNewCustomerMobile(/^\d{6,15}$/.test(customerSearch.trim()) ? customerSearch.trim() : '')
+                                setCustomerSearch('')
+                                setCustomerPickerOpen(false)
+                                setCustomerOpen(true)
+                              }}
+                            >
+                              <UserPlus className="mr-2 size-4" />
+                              Create new customer
+                            </CommandItem>
+                          </CommandGroup>
+                        </>
+                      )}
                     </CommandList>
                   </Command>
                 </PopoverContent>
@@ -896,10 +1038,33 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
               <Input
                 id="invoice-phone"
                 value={editMobile}
-                onChange={(e) => setEditMobile(e.target.value)}
+                onChange={(e) => {
+                  const mobile = e.target.value
+                  setEditMobile(mobile)
+                  const digits = mobile.replace(/\D/g, '')
+                  if (/^\d{6,15}$/.test(digits)) {
+                    const existing = customers.find((customer: any) =>
+                      String(customer.mobile ?? '').replace(/\D/g, '') === digits,
+                    )
+                    if (existing) setCustomerId(Number(existing.id))
+                  }
+                }}
                 placeholder="Enter phone number"
-                disabled={!customerId}
               />
+              {!customerId && /^\d{6,15}$/.test(editMobile.replace(/\D/g, '')) && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto justify-start px-0 text-xs"
+                  onClick={() => {
+                    setNewCustomerName('')
+                    setNewCustomerMobile(editMobile)
+                    setCustomerOpen(true)
+                  }}
+                >
+                  <UserPlus className="mr-1 size-3.5" /> Create customer for this phone
+                </Button>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="invoice-address" className="text-sm font-semibold">Address</Label>
@@ -1168,6 +1333,126 @@ export function CreateInvoicePage({ invoiceId }: { invoiceId?: number } = {}) {
                   </div>
                 </div>
               )}
+            </div>
+
+            <div id="external-pass-through-expenses" className="space-y-3 border-t pt-3 scroll-mt-24">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <Label className="text-sm font-semibold">External / Pass-Through Purchases</Label>
+                  <p className="text-xs text-muted-foreground">Track items bought elsewhere and billed to this invoice customer.</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPassThroughExpenses((current) => [
+                    ...current,
+                    {
+                      key: makeKey(),
+                      description: '',
+                      vendorName: '',
+                      costAmount: '',
+                      customerCharge: '',
+                      isPaid: false,
+                      paymentMode: '',
+                      accountId: '',
+                    },
+                  ])}
+                >
+                  <Plus className="mr-1 size-4" /> Add expense
+                </Button>
+              </div>
+              {passThroughExpenses.map((expense, index) => (
+                <div key={expense.key} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Description / Item</Label>
+                    <Input
+                      value={expense.description}
+                      onChange={(event) => setPassThroughExpenses((current) => current.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, description: event.target.value } : item))}
+                      placeholder="e.g. Kadapa"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Vendor / Store</Label>
+                    <Input
+                      value={expense.vendorName}
+                      onChange={(event) => setPassThroughExpenses((current) => current.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, vendorName: event.target.value } : item))}
+                      placeholder="Other shop name"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Our cost (₹)</Label>
+                    <Input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={expense.costAmount}
+                      onChange={(event) => setPassThroughExpenses((current) => current.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, costAmount: event.target.value } : item))}
+                      placeholder="45"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Customer charge (₹)</Label>
+                    <Input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={expense.customerCharge}
+                      onChange={(event) => setPassThroughExpenses((current) => current.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, customerCharge: event.target.value } : item))}
+                      placeholder="55"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs sm:col-span-2">
+                    <Checkbox
+                      checked={expense.isPaid}
+                      onCheckedChange={(checked) => setPassThroughExpenses((current) => current.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, isPaid: checked === true } : item))}
+                    />
+                    Cost paid
+                  </label>
+                  {expense.isPaid && (
+                    <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Payment mode</Label>
+                        <Input
+                          value={expense.paymentMode}
+                          onChange={(event) => setPassThroughExpenses((current) => current.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, paymentMode: event.target.value } : item))}
+                          placeholder="Cash / UPI"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Account</Label>
+                        <Select
+                          value={expense.accountId}
+                          onValueChange={(value) => setPassThroughExpenses((current) => current.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, accountId: value } : item))}
+                        >
+                          <SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger>
+                          <SelectContent>
+                            {(accounts as any[]).map((account: any) => (
+                              <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="justify-self-end text-destructive sm:col-span-2"
+                    onClick={() => setPassThroughExpenses((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                  >
+                    <Trash2 className="mr-1 size-4" /> Remove
+                  </Button>
+                </div>
+              ))}
             </div>
           </Card>
 

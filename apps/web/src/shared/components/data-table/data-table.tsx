@@ -154,6 +154,15 @@ export function DataTable<TData>({
   }
 
   allColumns.push(...columns)
+  if (rowActions && !allColumns.some((column) => column.id === 'actions')) {
+    allColumns.push({
+      id: 'actions',
+      header: '',
+      enableSorting: false,
+      enableHiding: false,
+      cell: () => null,
+    })
+  }
 
   const handleColumnFiltersChange = useCallback(
     (updater: ColumnFiltersState | ((prev: ColumnFiltersState) => ColumnFiltersState)) => {

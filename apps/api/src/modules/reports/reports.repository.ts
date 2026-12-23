@@ -86,6 +86,10 @@ const INVOICE_SELECT = {
     orderBy: { id: 'asc' },
   },
   invoiceTransports: { where: { isActive: true }, select: { amount: true } },
+  expenses: {
+    where: { isActive: true },
+    select: { amount: true, expenseSourceType: true, invoiceExpenseType: true },
+  },
 } as const
 
 function fetchInvoices(where: Prisma.InvoiceWhereInput) {
@@ -110,6 +114,7 @@ type InvoiceMetrics = {
   grossSales: number
   loadingAmount: number
   transportAmount: number
+  otherExpenses: number
   roundOffAmount: number
   itemsSold: number
   cogs: number
@@ -466,6 +471,15 @@ function invoiceAmounts(invoice: InvoiceRecord): InvoiceMetrics {
     (sum, transport) => sum + toNumber(transport.amount),
     0,
   )
+  const otherExpenses = invoice.expenses.reduce((sum, expense) => {
+    if (
+      expense.expenseSourceType === 'INVOICE_LOADING_UNLOADING'
+      || expense.expenseSourceType === 'INVOICE_TRANSPORT'
+      || expense.invoiceExpenseType === 'LOADING_UNLOADING'
+      || expense.invoiceExpenseType === 'TRANSPORT'
+    ) return sum
+    return sum + toNumber(expense.amount)
+  }, 0)
 
   return {
     discounts,
@@ -476,6 +490,7 @@ function invoiceAmounts(invoice: InvoiceRecord): InvoiceMetrics {
     grossSales: toNumber(invoice.subtotal) + loadingAmount + transportAmount,
     loadingAmount,
     transportAmount,
+    otherExpenses,
     roundOffAmount: toNumber(invoice.roundOffAmount),
     itemsSold: invoice.items.reduce((sum, item) => sum + toNumber(item.qty), 0),
     cogs: 0,
@@ -526,7 +541,8 @@ function computeInvoice(invoice: InvoiceRecord, variantCosts: Map<number, number
     cogs += line.qty * line.unitCostPrice
   }
 
-  const grossProfit = amounts.netSales - cogs
+  const grossProfit =
+    amounts.netSales - cogs - amounts.loadingAmount - amounts.transportAmount - amounts.otherExpenses
   const grossMarginPct = safeMargin(grossProfit, amounts.netSales)
   for (const line of rawLines) {
     line.profitContributionPct = grossProfit > 0 ? (line.lineProfit / grossProfit) * 100 : 0
@@ -1287,6 +1303,7 @@ export const reportsRepository = {
         tax: round2(invoice.metrics.taxCollected),
         loadingAmount: round2(invoice.metrics.loadingAmount),
         transportAmount: round2(invoice.metrics.transportAmount),
+        otherExpenses: round2(invoice.metrics.otherExpenses),
         roundOffAmount: round2(invoice.metrics.roundOffAmount),
         grandTotal: round2(invoice.metrics.grandTotal),
         netSales: round2(invoice.metrics.netSales),

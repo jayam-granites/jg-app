@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { safeParse } from 'valibot'
 import {
@@ -99,11 +99,15 @@ export function ResourcesPage() {
 
   const rowActions: DataTableRowAction<ResourceRow>[] = useMemo(
     () => [
-      { label: 'Edit', onClick: edit },
+      { label: 'Edit Trade Contact', icon: Pencil, onClick: edit },
       {
-        label: (resource) => (resource.isActive ? 'Archive' : 'Restore'),
+        label: (resource) => (resource.isActive ? 'Delete Trade Contact' : 'Restore Trade Contact'),
+        icon: Trash2,
+        variant: 'destructive',
         onClick: (resource) => {
-          if (resource.isActive) archiveResource.mutate(resource.id)
+          if (resource.isActive && window.confirm(`Delete trade contact "${resource.name}"?`)) {
+            archiveResource.mutate(resource.id)
+          }
           else updateResource.mutate({ id: resource.id, data: { isActive: true } })
         },
       },

@@ -93,7 +93,7 @@ function localInputValue(value: string): string {
   return date.toISOString().slice(0, 16)
 }
 
-export function TasksPage() {
+export function TasksPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { data: taskResponse, isLoading } = useTasks()
   const { data: crmResponse } = useCrmContacts()
   const { contact: contactParam } = useSearch({ strict: false }) as { contact?: string }
@@ -357,27 +357,16 @@ export function TasksPage() {
   const saving = createTask.isPending || updateTask.isPending
   const detailTask = detailId == null ? null : allTasks.find((task) => task.id === detailId) ?? null
 
-  return (
-    <PageLayout
-      title="Tasks & Follow-ups"
-      description="Prioritize work, track due dates, and follow up on open items"
-      action={
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="View follow-up calendar"
-            title="View follow-up calendar"
-            onClick={() => setCalendarOpen(true)}
-          >
+  const content = (
+    <>
+      {embedded && (
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" size="icon" aria-label="View follow-up calendar" title="View follow-up calendar" onClick={() => setCalendarOpen(true)}>
             <CalendarDays />
           </Button>
-          <Button onClick={() => setOpen(true)}>
-            <Plus data-icon="inline-start" /> Add task
-          </Button>
+          <Button onClick={() => setOpen(true)}><Plus data-icon="inline-start" /> Add task</Button>
         </div>
-      }
-    >
+      )}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardHeader><CardTitle className="text-sm font-medium">Open tasks</CardTitle></CardHeader>
@@ -517,6 +506,25 @@ export function TasksPage() {
           </div>
         </SheetContent>
       </Sheet>
+    </>
+  )
+
+  if (embedded) return content
+
+  return (
+    <PageLayout
+      title="Tasks & Follow-ups"
+      description="Prioritize work, track due dates, and follow up on open items"
+      action={
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" aria-label="View follow-up calendar" title="View follow-up calendar" onClick={() => setCalendarOpen(true)}>
+            <CalendarDays />
+          </Button>
+          <Button onClick={() => setOpen(true)}><Plus data-icon="inline-start" /> Add task</Button>
+        </div>
+      }
+    >
+      {content}
     </PageLayout>
   )
 }

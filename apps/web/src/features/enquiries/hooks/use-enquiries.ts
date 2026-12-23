@@ -20,6 +20,7 @@ export type EnquiryRow = {
   mobile: string
   requirementsNotes: string | null
   status: EnquiryStatus
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
   followUpCount: number
   closeReason?: string | null
   followUpDueDate?: string | null

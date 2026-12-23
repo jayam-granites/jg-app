@@ -78,6 +78,15 @@ export const CreateInvoiceSchema = object({
   roundOffAmount: optional(number()),
   grandTotal: optional(number()),
   remarks: optional(string()),
+  invoiceExpenses: optional(array(object({
+    description: string(),
+    vendorName: optional(string()),
+    costAmount: number(),
+    customerCharge: number(),
+    isPaid: optional(boolean()),
+    paymentMode: optional(string()),
+    accountId: optional(number()),
+  }))),
   items: pipe(array(InvoiceItemSchema), minLength(1, 'At least one item is required')),
 })
 
@@ -119,6 +128,15 @@ export type CreateInvoiceFormData = {
   roundOffAmount?: number
   grandTotal?: number
   remarks?: string
+  invoiceExpenses?: {
+    description: string
+    vendorName?: string
+    costAmount: number
+    customerCharge: number
+    isPaid?: boolean
+    paymentMode?: string
+    accountId?: number
+  }[]
   items: InvoiceItemFormData[]
 }
 
@@ -151,6 +169,15 @@ export const UpdateInvoiceSchema = object({
   roundOffAmount: optional(number()),
   grandTotal: optional(number()),
   remarks: optional(string()),
+  invoiceExpenses: optional(array(object({
+    description: string(),
+    vendorName: optional(string()),
+    costAmount: number(),
+    customerCharge: number(),
+    isPaid: optional(boolean()),
+    paymentMode: optional(string()),
+    accountId: optional(number()),
+  }))),
   transport: optional(nullable(object({
     transportProviderId: number(),
     transportDate: optional(string()),

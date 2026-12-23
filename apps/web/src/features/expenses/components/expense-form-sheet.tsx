@@ -203,40 +203,25 @@ export function ExpenseFormSheet({
       referenceNumber: referenceNumber.trim() || undefined,
     }
 
-    // Invoice-linked rows: only payment + receipt can be updated (amount/category/date/reference managed by invoice).
-    const payload = isInvoiceLinked
-      ? {
-          isPaid: paymentStatus === 'Paid',
-          paidDate: paymentStatus === 'Paid' ? new Date().toISOString() : null,
-          paidAmount:
-            paymentStatus === 'Paid'
-              ? numericAmount
-              : paymentStatus === 'Partial'
-                ? numericPaidAmount
-                : null,
-          paymentMode: paymentMode.trim() || undefined,
-          accountId: accountId ? Number(accountId) : undefined,
-          receiptUrl: receiptUrl ?? undefined,
-        }
-      : {
-          ...base,
-          ...(scheduleId ? { expenseScheduleId: Number(scheduleId) } : {}),
-          ...(fromDate ? { fromDate } : {}),
-          ...(toDate ? { toDate } : {}),
-          remarks: remarks || undefined,
-          isActive,
-          receiptUrl: receiptUrl ?? undefined,
-          isPaid: paymentStatus === 'Paid',
-          paidDate: paymentStatus === 'Paid' ? new Date().toISOString() : null,
-          paidAmount:
-            paymentStatus === 'Paid'
-              ? numericAmount
-              : paymentStatus === 'Partial'
-                ? numericPaidAmount
-                : null,
-        }
+    const payload = {
+      ...base,
+      ...(scheduleId ? { expenseScheduleId: Number(scheduleId) } : {}),
+      ...(fromDate ? { fromDate } : {}),
+      ...(toDate ? { toDate } : {}),
+      remarks: remarks || undefined,
+      isActive,
+      receiptUrl: receiptUrl ?? undefined,
+      isPaid: paymentStatus === 'Paid',
+      paidDate: paymentStatus === 'Paid' ? new Date().toISOString() : null,
+      paidAmount:
+        paymentStatus === 'Paid'
+          ? numericAmount
+          : paymentStatus === 'Partial'
+            ? numericPaidAmount
+            : null,
+    }
 
-    const parsed = safeParse(isInvoiceLinked ? UpdateExpenseSchema : CreateExpenseSchema, payload)
+    const parsed = safeParse(isEditing ? UpdateExpenseSchema : CreateExpenseSchema, payload)
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {}
       for (const issue of parsed.issues) {
@@ -271,7 +256,7 @@ export function ExpenseFormSheet({
         <SheetHeader className="text-left">
           <SheetTitle className="text-xl font-semibold">{isEditing ? 'Edit expense' : 'Log an expense'}</SheetTitle>
           {isInvoiceLinked && (
-            <p className="text-xs text-muted-foreground">Managed by invoice — amount/category/date are locked, but you can update payment, receipt, reference, and remarks.</p>
+            <p className="text-xs text-muted-foreground">Linked to an invoice. Edit it like a daily expense record.</p>
           )}
         </SheetHeader>
 
@@ -282,8 +267,7 @@ export function ExpenseFormSheet({
             </p>
           )}
 
-          {!isInvoiceLinked && (
-            <>
+          <>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="form-expense-date">Date</Label>
@@ -345,8 +329,7 @@ export function ExpenseFormSheet({
                   <DatePicker id="form-expense-to" value={toDate} onChange={setToDate} placeholder="Optional" />
                 </div>
               </div>
-            </>
-          )}
+          </>
 
           <div className="flex flex-col gap-1.5">
             <Label>Payment Status</Label>
@@ -413,12 +396,10 @@ export function ExpenseFormSheet({
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {!isInvoiceLinked && (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="form-expense-bill-ref">Reference / Bill No <span className="font-normal text-muted-foreground">(optional)</span></Label>
-                <Input id="form-expense-bill-ref" value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} placeholder="Bill or reference number" />
-              </div>
-            )}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="form-expense-bill-ref">Reference / Bill No <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Input id="form-expense-bill-ref" value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} placeholder="Bill or reference number" />
+            </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="form-expense-receipt">Receipt / Bill attachment (max 5MB)</Label>
               <div className="flex flex-wrap items-center gap-2">
@@ -438,23 +419,19 @@ export function ExpenseFormSheet({
             </div>
           </div>
 
-          {!isInvoiceLinked && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="form-expense-notes">Remarks / Notes</Label>
-              <Textarea id="form-expense-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional notes" rows={2} />
-            </div>
-          )}
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="form-expense-notes">Remarks / Notes</Label>
+            <Textarea id="form-expense-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional notes" rows={2} />
+          </div>
 
-          {!isInvoiceLinked && (
-            <div className="flex items-center gap-2">
-              <Checkbox id="form-expense-active" checked={isActive} onCheckedChange={(checked) => setIsActive(checked === true)} />
-              <Label htmlFor="form-expense-active" className="font-normal">Active expense</Label>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            <Checkbox id="form-expense-active" checked={isActive} onCheckedChange={(checked) => setIsActive(checked === true)} />
+            <Label htmlFor="form-expense-active" className="font-normal">Active expense</Label>
+          </div>
 
           <div className="mt-auto flex gap-3 border-t pt-4">
             <Button type="button" variant="outline" className="flex-1" onClick={() => close(false)}>Cancel</Button>
-            <Button type="submit" className="flex-1" disabled={pending || (!isInvoiceLinked && !categoryId)}>
+            <Button type="submit" className="flex-1" disabled={pending || !categoryId}>
               {pending ? <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" /> : <Plus className="mr-2 size-4" aria-hidden="true" />}
               {isEditing ? 'Save changes' : 'Log expense'}
             </Button>

@@ -41,6 +41,16 @@ type TransportInput = {
   remarks?: string
 }
 
+type InvoicePassThroughExpenseInput = {
+  description: string
+  vendorName?: string
+  costAmount: number
+  customerCharge: number
+  isPaid?: boolean
+  paymentMode?: string
+  accountId?: number
+}
+
 function round2(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
@@ -96,8 +106,13 @@ function calculateTotals(data: {
 
   // GST applies to the product value only; loading and transport are not taxed.
   const gstPercent = data.isGst ? (data.gstPercent ?? 18) : 0
+  const productSubtotal = round2(
+    data.items
+      .filter((item) => (item.itemType ?? 'PRODUCT') !== 'SERVICE')
+      .reduce((sum, item) => sum + itemAmount(item), 0),
+  )
   const taxableAmount = data.isGst
-    ? round2(data.isHalfGst ? subtotal / 2 : subtotal)
+    ? round2(data.isHalfGst ? productSubtotal / 2 : productSubtotal)
     : 0
   const cgstAmount = round2((taxableAmount * gstPercent) / 200)
   const sgstAmount = round2((taxableAmount * gstPercent) / 200)
@@ -162,6 +177,7 @@ export const invoicesService = {
     discountAmount?: number
     remarks?: string
     transport?: TransportInput
+    invoiceExpenses?: InvoicePassThroughExpenseInput[]
     items: InvoiceItemInput[]
   }, user: ScopedUser) {
     if (!data.items || data.items.length === 0) {
@@ -229,6 +245,7 @@ export const invoicesService = {
             remarks: data.transport.remarks,
           }
         : undefined,
+      invoiceExpenses: data.invoiceExpenses,
       items: items.map((item) => ({
         ...item,
         itemType: item.itemType ?? 'PRODUCT',
@@ -313,6 +330,7 @@ export const invoicesService = {
       roundOffAmount?: number
       grandTotal?: number
       transport?: TransportInput | null
+      invoiceExpenses?: InvoicePassThroughExpenseInput[]
       items?: InvoiceItemInput[]
     },
     user: ScopedUser,
@@ -346,7 +364,7 @@ export const invoicesService = {
     }
     if (data.dueDate) dbData.dueDate = new Date(data.dueDate)
 
-    return invoicesRepository.update(id, dbData)
+    return invoicesRepository.update(id, dbData, data.invoiceExpenses)
   },
 
   async edit(
@@ -380,6 +398,7 @@ export const invoicesService = {
       grandTotal?: number
       remarks?: string
       transport?: TransportInput | null
+      invoiceExpenses?: InvoicePassThroughExpenseInput[]
       items?: InvoiceItemInput[]
     },
     user: ScopedUser,
@@ -609,7 +628,7 @@ export const invoicesService = {
     }
 
     try {
-      return await invoicesRepository.update(id, dbData)
+      return await invoicesRepository.update(id, dbData, data.invoiceExpenses)
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new ConflictError(`Invoice number "${String(dbData.invoiceNumber ?? '')}" is already in use`)

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Plus, Loader2, Trash2 } from 'lucide-react'
+import { Plus, Loader2, Pencil, Trash2 } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/shared/components/data-table'
 import type { DataTableRowAction } from '@/shared/components/data-table'
@@ -59,7 +59,8 @@ export function TransportPage() {
   const rowActions: DataTableRowAction<TransportRow>[] = useMemo(
     () => [
       {
-        label: 'Edit',
+        label: 'Edit Transport',
+        icon: Pencil,
         onClick: (item) => {
           setEditingItem(item)
           setName(item.name)
@@ -75,7 +76,7 @@ export function TransportPage() {
       ...(canDelete
         ? [
             {
-              label: 'Delete',
+              label: 'Delete Transport',
               icon: Trash2,
               variant: 'destructive' as const,
               disabled: (item: TransportRow) => !item.isActive || deleteTransport.isPending,

@@ -6,7 +6,6 @@ import {
   Receipt,
   Users,
   Wallet,
-  CalendarClock,
   Tags,
   Ruler,
   Truck,
@@ -45,7 +44,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
     label: 'Main',
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard, permission: 'dashboard:read' },
-      { label: 'Enquiries', to: '/enquiries', icon: ClipboardList, permission: 'orders:read' },
+      { label: 'Enquiries & Follow-ups', to: '/enquiries', icon: ClipboardList, permission: 'orders:read' },
     ],
   },
   {
@@ -99,7 +98,6 @@ const navGroups: { label: string; items: NavItem[] }[] = [
   {
     label: 'CRM & Follow-ups',
     items: [
-      { label: 'Tasks & Follow-ups', to: '/tasks', icon: CalendarClock, permission: 'orders:read' },
       { label: 'CRM Directory', to: '/crm', icon: ContactRound, permission: 'orders:read' },
       { label: 'Trade Contacts', to: '/resources', icon: Users, permission: 'orders:read' },
     ],

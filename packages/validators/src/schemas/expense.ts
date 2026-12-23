@@ -46,6 +46,9 @@ export const CreateExpenseSchema = object({
   fromDate: optional(expenseDate),
   toDate: optional(expenseDate),
   remarks: optional(string()),
+  vendorName: optional(string()),
+  isBillableToCustomer: optional(boolean()),
+  expenseSourceType: optional(string()),
   paymentMode: optional(string()),
   accountId: optional(positiveId),
   referenceNumber: optional(string()),
@@ -66,6 +69,9 @@ export type CreateExpenseFormData = {
   fromDate?: string
   toDate?: string
   remarks?: string
+  vendorName?: string
+  isBillableToCustomer?: boolean
+  expenseSourceType?: string
   paymentMode?: string
   accountId?: number
   referenceNumber?: string
@@ -86,6 +92,9 @@ export const UpdateExpenseSchema = object({
   fromDate: optional(expenseDate),
   toDate: optional(expenseDate),
   remarks: optional(string()),
+  vendorName: optional(string()),
+  isBillableToCustomer: optional(boolean()),
+  expenseSourceType: optional(string()),
   paymentMode: optional(string()),
   accountId: optional(positiveId),
   referenceNumber: optional(string()),
@@ -106,6 +115,9 @@ export type UpdateExpenseFormData = {
   fromDate?: string
   toDate?: string
   remarks?: string
+  vendorName?: string
+  isBillableToCustomer?: boolean
+  expenseSourceType?: string
   paymentMode?: string
   accountId?: number
   referenceNumber?: string

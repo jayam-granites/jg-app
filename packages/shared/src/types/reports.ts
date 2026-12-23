@@ -212,6 +212,7 @@ export type InvoiceInsightData = {
     tax: number
     loadingAmount: number
     transportAmount: number
+    otherExpenses: number
     roundOffAmount: number
     grandTotal: number
     netSales: number
